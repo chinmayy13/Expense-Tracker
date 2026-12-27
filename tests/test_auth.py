@@ -108,6 +108,56 @@ def test_change_password(auth_client, app, user):
     assert rows(app, User)[0].check_password("a-brand-new-password")
 
 
+def test_change_password_signs_out_other_devices(app, user):
+    here, elsewhere = app.test_client(), app.test_client()
+    login(here)
+    login(elsewhere)
+    assert elsewhere.get("/").status_code == 200
+
+    form = {
+        "current_password": PASSWORD,
+        "new_password": "a-brand-new-password",
+        "confirm_password": "a-brand-new-password",
+    }
+    assert post(here, "/account/password", form, token_from="/account").status_code == 302
+
+    assert here.get("/").status_code == 200  # the device that changed it stays in
+    assert elsewhere.get("/").status_code == 302  # every other one is signed out
+    assert login(elsewhere, password="a-brand-new-password").status_code == 302
+
+
+def test_deleted_accounts_session_does_not_reach_the_next_signup(app):
+    """SQLite reuses the id of a deleted row; the session must not follow it."""
+    signup = {"password": PASSWORD, "confirm_password": PASSWORD}
+    first = app.test_client()
+    post(first, "/signup", signup | {"username": "mallory"})
+    stolen = first.get_cookie("session").value
+    assert post(first, "/account/delete", {"password": PASSWORD}, token_from="/account")
+
+    second = app.test_client()
+    post(second, "/signup", signup | {"username": "victim"})
+    assert [u.username for u in rows(app, User)] == ["victim"]
+
+    replay = app.test_client()
+    replay.set_cookie("session", stolen)
+    response = replay.get("/account")
+    assert response.status_code == 302
+    assert response.headers["Location"].startswith("/login")
+
+
+def test_session_does_not_identify_the_user_by_row_id(app, user):
+    assert rows(app, User)[0].get_id() != str(user)
+    assert len(rows(app, User)[0].get_id()) >= 32
+
+
+def test_rejected_account_forms_say_so(auth_client):
+    wrong = post(auth_client, "/account/delete", {"password": "nope"}, token_from="/account")
+    html = wrong.get_data(as_text=True)
+    assert "Account not deleted." in html  # a toast, visible wherever the page is scrolled
+    assert "That isn&#39;t your password." in html
+    assert html.count("autofocus") == 1  # focus goes to the rejected field
+
+
 def test_delete_account_removes_only_that_users_data(auth_client, app, user):
     other = make_user(app, "ravi")
     make_expense(app, user)

@@ -4,6 +4,7 @@ Money is stored as an integer number of minor units (paise, cents) so sums
 are exact on every database.
 """
 
+import secrets
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -18,6 +19,10 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+def new_session_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
 def to_cents(amount: Decimal) -> int:
     """Convert a validated two-decimal amount to minor units."""
     return int((amount * 100).to_integral_value())
@@ -29,7 +34,18 @@ class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(30), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
+    # What a login session points at. Not the row id: SQLite hands an id out
+    # again after its row is deleted, which would let an old cookie sign in
+    # as the next person to register. Replacing the token ends every session.
+    session_token = db.Column(db.String(64), unique=True, nullable=False, default=new_session_token)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+
+    def get_id(self) -> str:
+        """The value Flask-Login stores in the session cookie."""
+        return self.session_token
+
+    def end_all_sessions(self) -> None:
+        self.session_token = new_session_token()
 
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)

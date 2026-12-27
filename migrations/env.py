@@ -2,8 +2,12 @@ import logging
 from logging.config import fileConfig
 
 from flask import current_app
+from sqlalchemy import text
 
 from alembic import context
+
+# Any fixed number: it only has to be the same in every process that migrates.
+LOCK_KEY = 5183640917
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -104,6 +108,11 @@ def run_migrations_online():
         )
 
         with context.begin_transaction():
+            if connection.dialect.name == "postgresql":
+                # Several instances may start at once and each run the
+                # upgrade. The lock makes them take turns; it is released
+                # when this transaction ends.
+                connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": LOCK_KEY})
             context.run_migrations()
 
 

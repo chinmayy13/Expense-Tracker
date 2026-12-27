@@ -2,13 +2,19 @@
 
 import os
 
+from dotenv import load_dotenv
+
+# Read a local .env file here too, so the settings below can come from it.
+# Variables that are already set in the environment win.
+load_dotenv()
+
 # Hosting platforms pass the port to listen on in PORT.
-bind = f"0.0.0.0:{os.environ.get('PORT', '8000')}"
+bind = f"0.0.0.0:{os.environ.get('PORT') or '8000'}"
 
 # A few threaded workers suit a small, database-bound app. Rate limits are
 # counted per worker unless RATELIMIT_STORAGE_URI points at a shared store.
-workers = int(os.environ.get("WEB_CONCURRENCY", "2"))
-threads = int(os.environ.get("GUNICORN_THREADS", "4"))
+workers = int(os.environ.get("WEB_CONCURRENCY") or "2")
+threads = int(os.environ.get("GUNICORN_THREADS") or "4")
 
 timeout = 30
 graceful_timeout = 30

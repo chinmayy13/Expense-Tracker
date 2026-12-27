@@ -32,6 +32,9 @@ from app.utils import Month, average, format_money, next_path, percent, today
 bp = Blueprint("main", __name__)
 
 PER_PAGE = 50
+# Far beyond any real ledger; keeps the page offset inside database limits.
+MAX_PAGE = 100_000
+MAX_MONTH_OPTIONS = 240
 REPORT_RANGES = (3, 6, 12)
 # Spreadsheet apps run cells that start with these as formulas.
 CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -63,11 +66,12 @@ def dashboard():
         previous_total = stats.total_between(
             user_id, previous.first_day, cutoff + timedelta(days=1)
         )
-        compare_label = (
-            f"{previous.name}"
-            if cutoff == previous.last_day
-            else f"{previous.short_name} 1\u2013{cutoff.day}"
-        )
+        if cutoff == previous.last_day:
+            compare_label = previous.name
+        elif cutoff.day == 1:
+            compare_label = f"{previous.short_name} 1"
+        else:
+            compare_label = f"{previous.short_name} 1\u2013{cutoff.day}"
     else:
         previous_total = stats.total_between(user_id, previous.first_day, previous.end)
         compare_label = previous.name
@@ -135,7 +139,8 @@ def _expense_filters():
     category = request.args.get("category", "")
     if category not in CATEGORY_KEYS:
         category = ""
-    search = request.args.get("q", "").strip()[:60]
+    # PostgreSQL refuses text containing a NUL byte.
+    search = request.args.get("q", "").replace("\x00", "").strip()[:60]
 
     criteria = [Expense.user_id == current_user.id]
     if month:
@@ -158,8 +163,18 @@ def _expense_filters():
 @login_required
 def expenses():
     criteria, scope = _expense_filters()
+    filters = {key: value for key in ("category", "q") if (value := scope[key])}
+    filters["month"] = scope["month_key"]
+
     query = select(Expense).where(*criteria).order_by(Expense.date.desc(), Expense.id.desc())
-    page = db.paginate(query, per_page=PER_PAGE, max_per_page=PER_PAGE, error_out=False)
+    number = min(max(request.args.get("page", 1, type=int) or 1, 1), MAX_PAGE)
+    page = db.paginate(
+        query, page=number, per_page=PER_PAGE, max_per_page=PER_PAGE, error_out=False
+    )
+    if number > 1 and not page.items:
+        # Past the end, for example after deleting the only row on the last
+        # page: show the last page that exists instead of an empty one.
+        return redirect(url_for("main.expenses", page=max(page.pages, 1), **filters))
     total = db.session.scalar(
         select(func.coalesce(func.sum(Expense.amount_cents), 0)).where(*criteria)
     )
@@ -186,12 +201,12 @@ def expenses():
     oldest = min(Month.of(first) if first else current, selected)
     months = []
     cursor = max(current, selected)
-    while cursor >= oldest and len(months) < 240:
+    while cursor >= oldest and len(months) < MAX_MONTH_OPTIONS:
         months.append(cursor)
         cursor = cursor.prev()
+    if selected not in months:
+        months.append(selected)
 
-    filters = {key: value for key in ("category", "q") if (value := scope[key])}
-    filters["month"] = scope["month_key"]
     return render_template(
         "expenses/list.html",
         days=days,
@@ -266,12 +281,12 @@ def new_expense():
         if "add_another" in request.form:
             return redirect(url_for("main.new_expense", category=expense.category))
         return redirect(next_path(_list_url_for(expense)))
-    status = 400 if form.is_submitted() else 200
+    status = _rejected(form, "Not saved. Check the highlighted fields.")
     back = next_path(url_for("main.expenses"))
     return render_template("expenses/form.html", form=form, expense=None, back=back), status
 
 
-@bp.route("/expenses/<int:expense_id>/edit", methods=["GET", "POST"])
+@bp.route("/expenses/<int(max=2147483647):expense_id>/edit", methods=["GET", "POST"])
 @login_required
 def edit_expense(expense_id: int):
     expense = _own_expense(expense_id)
@@ -284,9 +299,21 @@ def edit_expense(expense_id: int):
         db.session.commit()
         flash("Expense updated.", "success")
         return redirect(next_path(_list_url_for(expense)))
-    status = 400 if form.is_submitted() else 200
+    status = _rejected(form, "Not saved. Check the highlighted fields.")
     back = next_path(_list_url_for(expense))
     return render_template("expenses/form.html", form=form, expense=expense, back=back), status
+
+
+def _rejected(form, message: str) -> int:
+    """Return the status for re-rendering `form`, saying so if it was rejected.
+
+    The message appears as a toast, so the failure is visible wherever the
+    page happens to be scrolled.
+    """
+    if not form.is_submitted():
+        return 200
+    flash(message, "error")
+    return 400
 
 
 def _apply_form(expense: Expense, form: ExpenseForm) -> None:
@@ -297,7 +324,7 @@ def _apply_form(expense: Expense, form: ExpenseForm) -> None:
     expense.recurring = form.recurring.data
 
 
-@bp.post("/expenses/<int:expense_id>/delete")
+@bp.post("/expenses/<int(max=2147483647):expense_id>/delete")
 @login_required
 def delete_expense(expense_id: int):
     expense = _own_expense(expense_id)
@@ -344,7 +371,7 @@ def budgets():
     limits = {key: budget.limit_cents for key, budget in existing.items()}
     rows = stats.budget_rows(limits, spent)
     by_key = {row["category"].key: row for row in rows}
-    status = 400 if form.is_submitted() else 200
+    status = _rejected(form, "Budgets not saved. Check the highlighted amount.")
     return (
         render_template(
             "budgets.html",

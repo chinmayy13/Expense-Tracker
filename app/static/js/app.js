@@ -16,6 +16,7 @@
   }
 
   document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+    button.hidden = false;
     button.addEventListener("click", function () {
       var next = currentTheme() === "dark" ? "light" : "dark";
       root.setAttribute("data-theme", next);
@@ -36,7 +37,10 @@
 
   document.querySelectorAll("[data-toast]").forEach(function (toast) {
     var close = toast.querySelector("[data-toast-close]");
-    if (close) close.addEventListener("click", function () { dismiss(toast); });
+    if (close) {
+      close.hidden = false;
+      close.addEventListener("click", function () { dismiss(toast); });
+    }
     // Errors stay until dismissed; everything else clears itself.
     if (toast.getAttribute("role") !== "alert") {
       window.setTimeout(function () { dismiss(toast); }, 6000);
@@ -76,7 +80,14 @@
       window.setTimeout(function () { pending = null; }, 0);
     });
     dialog.addEventListener("click", function (event) {
-      if (event.target === dialog) dialog.close();
+      // Only a click outside the box closes it. A click on the dialog's own
+      // padding also has the dialog as its target, so compare positions.
+      if (event.target !== dialog) return;
+      var box = dialog.getBoundingClientRect();
+      var outside =
+        event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom;
+      if (outside) dialog.close();
     });
   }
 
@@ -100,9 +111,18 @@
 
   // --- Filters submit themselves ---------------------------------------------
 
+  // Only for a choice made with the mouse or by touch. From the keyboard a
+  // closed <select> fires "change" on every arrow key and typed letter, and
+  // reloading on each one would make the list unusable; the Apply button
+  // covers that case.
   document.querySelectorAll("form[data-autosubmit]").forEach(function (form) {
+    var byKeyboard = false;
+    form.addEventListener("keydown", function (event) {
+      if (event.target.tagName === "SELECT") byKeyboard = true;
+    });
+    form.addEventListener("pointerdown", function () { byKeyboard = false; });
     form.addEventListener("change", function (event) {
-      if (event.target.tagName === "SELECT") form.submit();
+      if (event.target.tagName === "SELECT" && !byKeyboard) form.submit();
     });
   });
 
@@ -137,8 +157,8 @@
     button.addEventListener("click", function () {
       var show = input.type === "password";
       input.type = show ? "text" : "password";
+      // The name stays "Show password"; aria-pressed carries the state.
       button.setAttribute("aria-pressed", String(show));
-      button.setAttribute("aria-label", show ? "Hide password" : "Show password");
     });
   });
 

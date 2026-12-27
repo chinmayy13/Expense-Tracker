@@ -100,8 +100,9 @@
 }
 
 /* Dark values are listed twice: once for "follow the system", once for the
-   toggle. A stored choice (data-theme) always wins over the system setting. */
-@media (prefers-color-scheme: dark) {
+   toggle. A stored choice (data-theme) always wins over the system setting.
+   Both are limited to screens, so a printed page always uses the light set. */
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #0e1013;
@@ -142,44 +143,46 @@
     --cat-mix: #fff;
   }
 }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0e1013;
-  --bg-dot: rgb(255 255 255 / 0.045);
-  --surface: #16191d;
-  --surface-2: #1d2126;
-  --surface-3: #272c33;
-  --ink: #eef0f2;
-  --ink-2: #a9afb8;
-  --ink-3: #868d97;
-  --line: rgb(255 255 255 / 0.09);
-  --line-2: rgb(255 255 255 / 0.18);
-  --accent-ink: #14160f;
-  --highlight: rgb(205 245 69 / 0.26);
-  --primary: #cdf545;
-  --primary-hover: #dbfa73;
-  --on-primary: #14160f;
-  --viz: #cdf545;
-  --viz-active: #e6ff9a;
-  --warn-fill: #f2ad1f;
-  --bad-fill: #f0605a;
-  --good: #74d684;
-  --warn: #f5b942;
-  --bad: #ff9289;
-  --danger: #d9413b;
-  --danger-hover: #e4544e;
-  --shadow: none;
-  --shadow-pop: 0 24px 48px -12px rgb(0 0 0 / 0.6);
-  --focus: #cdf545;
-  --cat-food: #f08a52;
-  --cat-transport: #5aa4f2;
-  --cat-housing: #a596f3;
-  --cat-bills: #e0a72a;
-  --cat-shopping: #ee79a9;
-  --cat-entertainment: #f07d7e;
-  --cat-health: #2cc4a4;
-  --cat-other: #9aa1ab;
-  --cat-mix: #fff;
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0e1013;
+    --bg-dot: rgb(255 255 255 / 0.045);
+    --surface: #16191d;
+    --surface-2: #1d2126;
+    --surface-3: #272c33;
+    --ink: #eef0f2;
+    --ink-2: #a9afb8;
+    --ink-3: #868d97;
+    --line: rgb(255 255 255 / 0.09);
+    --line-2: rgb(255 255 255 / 0.18);
+    --accent-ink: #14160f;
+    --highlight: rgb(205 245 69 / 0.26);
+    --primary: #cdf545;
+    --primary-hover: #dbfa73;
+    --on-primary: #14160f;
+    --viz: #cdf545;
+    --viz-active: #e6ff9a;
+    --warn-fill: #f2ad1f;
+    --bad-fill: #f0605a;
+    --good: #74d684;
+    --warn: #f5b942;
+    --bad: #ff9289;
+    --danger: #d9413b;
+    --danger-hover: #e4544e;
+    --shadow: none;
+    --shadow-pop: 0 24px 48px -12px rgb(0 0 0 / 0.6);
+    --focus: #cdf545;
+    --cat-food: #f08a52;
+    --cat-transport: #5aa4f2;
+    --cat-housing: #a596f3;
+    --cat-bills: #e0a72a;
+    --cat-shopping: #ee79a9;
+    --cat-entertainment: #f07d7e;
+    --cat-health: #2cc4a4;
+    --cat-other: #9aa1ab;
+    --cat-mix: #fff;
+  }
 }
 
 /* --- Base ----------------------------------------------------------------- */
@@ -519,6 +522,12 @@ table {
 }
 
 @media (max-width: 1023px) {
+  /* The top bar and tab bar float over the page. Without this, tabbing to a
+     control scrolls it to the viewport edge, underneath them. */
+  html {
+    scroll-padding-top: 72px;
+    scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
   .shell {
     display: block;
   }
@@ -808,6 +817,9 @@ table {
   grid-column: span 5;
 }
 
+.hero .card-head {
+  flex-wrap: wrap; /* a long total pushes the Table button to the next line */
+}
 .hero-figure {
   font-size: clamp(44px, 6.4vw, 72px);
   font-weight: 700;
@@ -1140,6 +1152,7 @@ a.stepper-label:hover {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  min-width: 0; /* lets the name truncate instead of widening the row */
 }
 .slip-name {
   font-weight: 600;
@@ -1596,6 +1609,7 @@ input[type="number"]::-webkit-inner-spin-button {
   .chip {
     gap: 8px;
     font-size: 13.5px;
+    overflow-wrap: anywhere;
   }
   .chip .cat {
     width: 28px;
@@ -1711,18 +1725,14 @@ input[type="number"]::-webkit-inner-spin-button {
 .search-wrap .input {
   padding-left: 40px;
 }
-.js .filters {
-  grid-template-columns: minmax(150px, 200px) minmax(150px, 210px) minmax(0, 1fr);
-}
-.js .filters-apply {
-  display: none;
-}
 @media (max-width: 700px) {
-  .filters,
-  .js .filters {
+  .filters {
     grid-template-columns: 1fr 1fr;
   }
   .search-wrap {
+    grid-column: 1 / -1;
+  }
+  .filters-apply {
     grid-column: 1 / -1;
   }
 }
@@ -1921,6 +1931,17 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 .toast.is-leaving {
   animation: toast-out 0.2s ease-in both;
+}
+/* Without JavaScript nothing can dismiss a toast: let clicks through and
+   fade it out. Errors stay longer. */
+html:not(.js) .toast {
+  pointer-events: none;
+  animation:
+    toast-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2) both,
+    toast-expire 0.4s ease-in 7s forwards;
+}
+html:not(.js) .toast[role="alert"] {
+  animation-delay: 0s, 14s;
 }
 @media (max-width: 1023px) {
   .toasts {
@@ -2292,6 +2313,12 @@ input[type="number"]::-webkit-inner-spin-button {
     transform: translateY(-10px) scale(0.97);
   }
 }
+@keyframes toast-expire {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
 @keyframes toast-out {
   to {
     opacity: 0;
@@ -2343,6 +2370,7 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 
 @media print {
+  .skip-link,
   .sidebar,
   .topbar,
   .tabbar,

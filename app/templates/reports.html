@@ -39,7 +39,7 @@
     <div class="tile">
       <p class="tile-label">Monthly average</p>
       <p class="tile-value">{{ monthly_average | money(trim=true) }}</p>
-      <p class="tile-note">{{ active_months }} month{{ "" if active_months == 1 else "s" }} with data</p>
+      <p class="tile-note">over {{ active_months }} month{{ "" if active_months == 1 else "s" }}</p>
     </div>
     <div class="tile">
       <p class="tile-label">Highest month</p>

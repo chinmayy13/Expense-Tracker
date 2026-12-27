@@ -15,12 +15,13 @@ COPY . .
 
 # Run as an unprivileged user. instance/ holds the SQLite database and the
 # generated secret key when DATABASE_URL and SECRET_KEY are not set; mount a
-# volume there to keep them across container restarts.
+# volume there (-v expense-data:/app/instance) to keep them when the
+# container is replaced. There is no VOLUME line on purpose: some hosts
+# refuse to build an image that has one.
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
     && mkdir -p instance \
     && chown app:app instance
 USER app
-VOLUME /app/instance
 
 ENV PORT=8000
 EXPOSE 8000

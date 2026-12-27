@@ -20,9 +20,11 @@
     <div class="amount-input">
       <span aria-hidden="true">{{ currency_symbol }}</span>
       {% if form.amount.errors %}
-        {{ form.amount(autofocus=not expense, required=true, aria_invalid="true", aria_describedby="amount-error") }}
+        {{ form.amount(autofocus=true, required=true, aria_invalid="true", aria_describedby="amount-error") }}
       {% else %}
-        {{ form.amount(autofocus=not expense, required=true) }}
+        {# On a new, untouched form the amount is where typing starts. After a
+           rejected submit, focus goes to the first field with an error. #}
+        {{ form.amount(autofocus=not expense and not form.errors, required=true) }}
       {% endif %}
     </div>
     {% if form.amount.errors %}<p class="error" id="amount-error">{{ icon("circle-alert") }}{{ form.amount.errors | join(" ") }}</p>{% endif %}
@@ -30,29 +32,33 @@
 
   {{ field(form.description, required=true) }}
 
-  <fieldset class="field{% if form.category.errors %} has-error{% endif %}">
+  <fieldset class="field{% if form.category.errors %} has-error{% endif %}"{% if form.category.errors %} aria-describedby="category-error"{% endif %}>
     <legend class="label">Category</legend>
     <div class="chips">
       {% for category in categories %}
         <label class="chip-option">
-          <input type="radio" name="category" value="{{ category.key }}" class="sr-only"{% if form.category.data == category.key %} checked{% endif %} required>
+          <input type="radio" name="category" value="{{ category.key }}" class="sr-only"{% if form.category.data == category.key %} checked{% endif %} required{% if form.category.errors %} aria-invalid="true"{% if loop.first %} autofocus{% endif %}{% endif %}>
           <span class="chip"><span class="cat cat-{{ category.key }}">{{ icon(category.icon) }}</span>{{ category.label }}</span>
         </label>
       {% endfor %}
     </div>
-    {% if form.category.errors %}<p class="error">{{ icon("circle-alert") }}{{ form.category.errors | join(" ") }}</p>{% endif %}
+    {% if form.category.errors %}<p class="error" id="category-error">{{ icon("circle-alert") }}{{ form.category.errors | join(" ") }}</p>{% endif %}
   </fieldset>
 
   <div class="field{% if form.date.errors %} has-error{% endif %}">
     {{ form.date.label(class="label") }}
     <div class="date-row">
-      {{ form.date(class="input", required=true) }}
+      {% if form.date.errors %}
+        {{ form.date(class="input", required=true, autofocus=true, aria_invalid="true", aria_describedby="date-error") }}
+      {% else %}
+        {{ form.date(class="input", required=true) }}
+      {% endif %}
       <div class="quick-dates" hidden>
         <button type="button" class="btn btn-secondary btn-sm" data-set-date="0" data-target="date">Today</button>
         <button type="button" class="btn btn-secondary btn-sm" data-set-date="-1" data-target="date">Yesterday</button>
       </div>
     </div>
-    {% if form.date.errors %}<p class="error">{{ icon("circle-alert") }}{{ form.date.errors | join(" ") }}</p>{% endif %}
+    {% if form.date.errors %}<p class="error" id="date-error">{{ icon("circle-alert") }}{{ form.date.errors | join(" ") }}</p>{% endif %}
   </div>
 
   <label class="switch">

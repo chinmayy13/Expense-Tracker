@@ -52,6 +52,11 @@ it on macOS), add `--port 5001`.
 The database is a SQLite file at `instance/expenses.db`. Nothing needs to be
 configured for local use.
 
+Data from the earlier prototype of this project is not carried over: the
+tables changed, and `instance/expenses.db` is no longer kept in the
+repository. If you have a copy you changed locally, move it aside before
+pulling.
+
 ## Configuration
 
 Settings are environment variables. Locally you can put them in a `.env` file
@@ -63,7 +68,7 @@ Settings are environment variables. Locally you can put them in a `.env` file
 | `DATABASE_URL` | SQLite file in `instance/` | Database to use. `postgres://` and `postgresql://` URLs both work. |
 | `APP_TIMEZONE` | `UTC` | Decides what "today" and "this month" mean, e.g. `Asia/Kolkata`. |
 | `CURRENCY_SYMBOL` | `₹` | Shown before every amount. Rupees get Indian digit grouping. |
-| `ALLOW_SIGNUP` | `true` | Set to `false` to stop new accounts being created. |
+| `ALLOW_SIGNUP` | `true` | Set to `false` to stop new accounts being created. Any other value is an error. |
 | `TRUSTED_PROXIES` | `1` | Reverse proxies in front of the app. Use `0` if it is reached directly. |
 | `RATELIMIT_STORAGE_URI` | `memory://` | Where login-attempt counters live. Use Redis to share them between workers. |
 | `WEB_CONCURRENCY` | `2` | Gunicorn worker processes. |
@@ -101,8 +106,13 @@ echo "SECRET_KEY=$(python -c 'import secrets; print(secrets.token_hex(32))')" >>
 docker compose up --build -d
 ```
 
-The app is then on port 8000. Put a reverse proxy that terminates HTTPS in
-front of it (Caddy, nginx, Traefik).
+The app is then on port 8000 of that machine only (`127.0.0.1`). Put a reverse
+proxy that terminates HTTPS in front of it (Caddy, nginx, Traefik). To serve
+the port to the network directly instead, with no proxy, add
+`BIND_ADDRESS=0.0.0.0` and `TRUSTED_PROXIES=0` to `.env`.
+
+If you set `POSTGRES_PASSWORD`, use only letters, digits, `-` and `_`: it is
+placed in a database URL as it is.
 
 As a single container with SQLite, keeping the data in a volume:
 
@@ -113,9 +123,10 @@ docker run -d -p 8000:8000 -v expense-data:/app/instance expense-tracker
 
 ### Anywhere else
 
-Hosts that read a [`Procfile`](Procfile), such as Heroku or Railway, can run
-the app as it is, and hosts that build a `Dockerfile` can use the one here.
-Set `SECRET_KEY` and `DATABASE_URL` on either.
+A host that runs a [`Procfile`](Procfile) or builds a
+[`Dockerfile`](Dockerfile) can run the app as it is. When both are present
+some hosts pick the `Dockerfile`. Set `SECRET_KEY` and `DATABASE_URL` either
+way.
 
 ### Before you go live
 
@@ -168,6 +179,7 @@ tests/            pytest suite
 ### Security notes
 
 - Passwords are hashed; money is stored as whole paise or cents, never floats.
+- Changing your password signs every other device out.
 - Every form is protected against CSRF, and logging out is a POST.
 - A strict Content Security Policy allows no inline scripts or styles and no
   third-party hosts: fonts and icons are served by the app itself.

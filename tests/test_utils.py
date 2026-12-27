@@ -110,3 +110,39 @@ def test_secret_key_is_created_once(tmp_path):
     first = config.load_or_create_secret_key(str(tmp_path))
     assert len(first) == 64
     assert config.load_or_create_secret_key(str(tmp_path)) == first
+
+
+def test_flag_settings_are_strict():
+    for text in ("1", "true", "True", " YES ", "on", '"true"'):
+        assert config.flag("X", text, False) is True
+    for text in ("0", "false", "FALSE", "no", " off ", "'false'"):
+        assert config.flag("X", text, True) is False
+    for blank in (None, "", "  "):
+        assert config.flag("X", blank, True) is True
+        assert config.flag("X", blank, False) is False
+    for typo in ("ture", "disabled", "2", "false # no sign-ups"):
+        with pytest.raises(RuntimeError, match="X must be true or false"):
+            config.flag("X", typo, True)
+
+
+def test_whole_number_settings():
+    assert config.whole_number("X", None, 1) == 1
+    assert config.whole_number("X", "", 1) == 1
+    assert config.whole_number("X", " 0 ", 1) == 0
+    assert config.whole_number("X", "2", 1) == 2
+    for bad in ("one", "1.5", "-1"):
+        with pytest.raises(RuntimeError, match="X must be a whole number"):
+            config.whole_number("X", bad, 1)
+
+
+def test_blank_environment_values_fall_back_to_defaults(monkeypatch):
+    for name in ("TRUSTED_PROXIES", "ALLOW_SIGNUP", "CURRENCY_SYMBOL", "RATELIMIT_STORAGE_URI"):
+        monkeypatch.setenv(name, "")
+    settings = config.default_config()
+    assert settings["TRUSTED_PROXIES"] == 1
+    assert settings["ALLOW_SIGNUP"] is True
+    assert settings["CURRENCY_SYMBOL"] == "₹"
+    assert settings["RATELIMIT_STORAGE_URI"] == "memory://"
+
+    monkeypatch.setenv("ALLOW_SIGNUP", "off")
+    assert config.default_config()["ALLOW_SIGNUP"] is False

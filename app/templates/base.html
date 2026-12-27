@@ -26,7 +26,7 @@
           <div class="toast toast-{{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}" data-toast>
             {{ icon({"success": "circle-check", "error": "circle-alert", "info": "info"}[kind]) }}
             <p>{{ message }}</p>
-            <button type="button" class="toast-close" data-toast-close aria-label="Dismiss">{{ icon("x") }}</button>
+            <button type="button" class="toast-close" data-toast-close aria-label="Dismiss" hidden>{{ icon("x") }}</button>
           </div>
         {% endfor %}
       </div>

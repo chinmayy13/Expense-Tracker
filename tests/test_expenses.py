@@ -147,7 +147,71 @@ def test_pagination(auth_client, app, user):
     # The day's total covers all 55 expenses even though the day spans two pages.
     assert "₹5,500.00" in second
 
-    assert auth_client.get("/expenses?page=99").status_code == 200
+    # A page past the end goes to the last page that exists, keeping filters.
+    for beyond in ("99", "99999999999999999999999"):
+        response = auth_client.get(f"/expenses?page={beyond}&category=food")
+        assert response.status_code == 302
+        assert response.headers["Location"] == "/expenses?page=2&category=food&month=2026-03"
+    assert auth_client.get("/expenses?page=0").status_code == 200
+    assert auth_client.get("/expenses?page=abc").status_code == 200
+
+
+def test_deleting_the_last_row_of_a_page_lands_on_a_page_with_rows(auth_client, app, user):
+    ids = [make_expense(app, user, description=f"Item {i:02d}") for i in range(51)]
+    delete = post(
+        auth_client,
+        f"/expenses/{ids[0]}/delete",
+        {"next": "/expenses?page=2"},
+        token_from="/expenses/new",
+    )
+    assert delete.headers["Location"] == "/expenses?page=2"
+    html = auth_client.get("/expenses?page=2", follow_redirects=True).get_data(as_text=True)
+    assert html.count('class="ledger-row"') == 50
+
+
+def test_oversized_ids_are_not_found(auth_client):
+    for path in ("/expenses/2147483648/edit", "/expenses/99999999999999999999999/edit"):
+        assert auth_client.get(path).status_code == 404
+    response = post(
+        auth_client, "/expenses/99999999999999999999999/delete", token_from="/expenses/new"
+    )
+    assert response.status_code == 404
+
+
+def test_amounts_that_are_not_numbers_are_rejected(auth_client, app):
+    for amount in ("NaN", "Infinity", "-Infinity", "sNaN"):
+        response = post(auth_client, "/expenses/new", VALID | {"amount": amount})
+        assert response.status_code == 400
+        assert "Enter a number." in response.get_data(as_text=True)
+        assert post(auth_client, "/budgets", {"food": amount}).status_code == 400
+    assert rows(app, Expense) == []
+
+
+def test_search_ignores_case_beyond_ascii(auth_client, app, user):
+    make_expense(app, user, description="Épicerie du coin")
+    make_expense(app, user, description="ОБЕД")
+    for query in ("épicerie", "ÉPICERIE", "обед"):
+        html = auth_client.get("/expenses", query_string={"q": query}).get_data(as_text=True)
+        assert html.count('class="ledger-row"') == 1, query
+    # A NUL byte, which PostgreSQL refuses in text, is dropped.
+    assert auth_client.get("/expenses?q=%00caf").status_code == 200
+
+
+def test_month_filter_always_offers_the_month_shown(auth_client, app, user):
+    make_expense(app, user, day=date(2001, 5, 9), description="Ancient")
+    html = auth_client.get("/expenses?month=2001-05").get_data(as_text=True)
+    assert "Ancient" in html
+    assert '<option value="2001-05" selected>' in html
+
+
+def test_rejected_expense_form_focuses_the_first_error(auth_client):
+    response = post(auth_client, "/expenses/new", VALID | {"date": "2031-01-01"})
+    html = response.get_data(as_text=True)
+    assert "Not saved." in html
+    assert html.count("autofocus") == 1
+    assert 'aria-describedby="date-error"' in html
+    # An untouched form starts in the amount field.
+    assert auth_client.get("/expenses/new").get_data(as_text=True).count("autofocus") == 1
 
 
 def test_export_csv(auth_client, app, user):

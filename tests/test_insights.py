@@ -46,6 +46,20 @@ def test_dashboard_past_month_compares_whole_months(auth_client, app, user):
     assert "than January" in html
 
 
+def test_dashboard_on_the_first_of_the_month(auth_client, app, user, monkeypatch):
+    first = date(2026, 3, 1)
+    for module in ("app.utils", "app.main", "app.forms"):
+        monkeypatch.setattr(f"{module}.today", lambda: first)
+    make_expense(app, user, amount_cents=50000, day=first)
+    make_expense(app, user, amount_cents=20000, day=date(2026, 2, 1))
+    make_expense(app, user, amount_cents=99900, day=date(2026, 2, 2))  # not compared
+
+    html = auth_client.get("/").get_data(as_text=True)
+    assert "150% more" in html
+    assert "than Feb 1 " in html
+    assert "Feb 1–1" not in html
+
+
 def test_dashboard_never_shows_a_future_month(auth_client, app, user):
     make_expense(app, user)
     html = auth_client.get("/?month=2031-01").get_data(as_text=True)
@@ -111,6 +125,9 @@ def test_reports(auth_client, app, user):
     assert "₹1,500" in html
     assert "₹9,999" not in html
     assert "67%" in html and "33%" in html
+
+    # Averaged over every month since the first expense, which predates the range.
+    assert "over 6 months" in html
 
     year = auth_client.get("/reports?months=12").get_data(as_text=True)
     assert "₹11,499" in year

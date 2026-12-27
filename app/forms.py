@@ -22,6 +22,7 @@ from wtforms.validators import (
     Length,
     NumberRange,
     Optional,
+    StopValidation,
     ValidationError,
 )
 
@@ -40,12 +41,19 @@ MAX_PASSWORD_LENGTH = 128
 MONEY_INPUT = {"step": "0.01", "min": "0", "inputmode": "decimal", "autocomplete": "off"}
 
 
-def normalize_username(value: str | None) -> str | None:
-    return value.strip().lower() if value else value
-
-
 def strip(value: str | None) -> str | None:
-    return value.strip() if value else value
+    """Trim whitespace, and drop NUL bytes, which PostgreSQL refuses in text."""
+    return value.replace("\x00", "").strip() if value else value
+
+
+def normalize_username(value: str | None) -> str | None:
+    return strip(value).lower() if value else value
+
+
+def finite(form, field) -> None:
+    """Stop at "NaN" and "Infinity", which parse as decimals but aren't amounts."""
+    if field.data is not None and not field.data.is_finite():
+        raise StopValidation("Enter a number.")
 
 
 def two_decimals(form, field) -> None:
@@ -137,6 +145,7 @@ class ExpenseForm(FlaskForm):
         render_kw=MONEY_INPUT | {"min": "0.01", "placeholder": "0.00"},
         validators=[
             InputRequired("Enter an amount."),
+            finite,
             NumberRange(
                 min=Decimal("0.01"),
                 max=MAX_AMOUNT,
@@ -184,6 +193,7 @@ for _category in CATEGORIES:
             render_kw=MONEY_INPUT | {"placeholder": "No limit"},
             validators=[
                 Optional(),
+                finite,
                 NumberRange(
                     min=0, max=MAX_AMOUNT, message="Enter an amount from 0 to 9,999,999.99."
                 ),

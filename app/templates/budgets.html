@@ -53,7 +53,7 @@
         </div>
         <div class="money-input">
           <span aria-hidden="true">{{ currency_symbol }}</span>
-          {% if f.errors %}{{ f(class="input", aria_invalid="true", aria_describedby=f.id ~ "-error") }}{% else %}{{ f(class="input") }}{% endif %}
+          {% if f.errors %}{{ f(class="input", aria_invalid="true", aria_describedby=f.id ~ "-error", autofocus=true) }}{% else %}{{ f(class="input") }}{% endif %}
         </div>
       </li>
     {% endfor %}

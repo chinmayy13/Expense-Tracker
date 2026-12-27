@@ -44,17 +44,21 @@
 <span class="status status-{{ state }}">{{ icon(glyph) }}{{ label }}</span>
 {%- endmacro %}
 
-{# A labelled form control with its hint and errors wired up for screen readers. #}
+{# A labelled form control with its hint and errors wired up for screen readers.
+   A field with an error takes focus (the browser honours the first one), so a
+   rejected form never reloads with its message off-screen. #}
 {% macro field(f, hint=None, class="input") -%}
 {% set described = [] %}
 {% if hint %}{% set _ = described.append(f.id ~ "-hint") %}{% endif %}
 {% if f.errors %}{% set _ = described.append(f.id ~ "-error") %}{% endif %}
+{% set attrs = dict(kwargs) %}
+{% if f.errors %}{% set _ = attrs.update({"autofocus": true}) %}{% endif %}
 <div class="field{% if f.errors %} has-error{% endif %}">
   {{ f.label(class="label") }}
   {% if described %}
-    {{ f(class=class, aria_describedby=described | join(" "), aria_invalid="true" if f.errors else "false", **kwargs) }}
+    {{ f(class=class, aria_describedby=described | join(" "), aria_invalid="true" if f.errors else "false", **attrs) }}
   {% else %}
-    {{ f(class=class, **kwargs) }}
+    {{ f(class=class, **attrs) }}
   {% endif %}
   {% if hint %}<p class="hint" id="{{ f.id }}-hint">{{ hint }}</p>{% endif %}
   {% if f.errors %}<p class="error" id="{{ f.id }}-error">{{ icon("circle-alert") }}{{ f.errors | join(" ") }}</p>{% endif %}
@@ -65,13 +69,15 @@
 {% set described = [] %}
 {% if hint %}{% set _ = described.append(f.id ~ "-hint") %}{% endif %}
 {% if f.errors %}{% set _ = described.append(f.id ~ "-error") %}{% endif %}
+{% set attrs = dict(kwargs) %}
+{% if f.errors %}{% set _ = attrs.update({"autofocus": true}) %}{% endif %}
 <div class="field{% if f.errors %} has-error{% endif %}">
   {{ f.label(class="label") }}
   <div class="input-wrap">
     {% if described %}
-      {{ f(class="input", aria_describedby=described | join(" "), aria_invalid="true" if f.errors else "false", **kwargs) }}
+      {{ f(class="input", aria_describedby=described | join(" "), aria_invalid="true" if f.errors else "false", **attrs) }}
     {% else %}
-      {{ f(class="input", **kwargs) }}
+      {{ f(class="input", **attrs) }}
     {% endif %}
     <button type="button" class="input-action" data-toggle-password="{{ f.id }}" aria-label="Show password" aria-pressed="false" hidden>
       {{ icon("eye", "when-off") }}{{ icon("eye-off", "when-on") }}
@@ -83,7 +89,7 @@
 {%- endmacro %}
 
 {% macro theme_toggle(class="") -%}
-<button type="button" class="btn btn-ghost btn-icon{% if class %} {{ class }}{% endif %}" data-theme-toggle aria-label="Switch between light and dark theme" title="Switch theme">
+<button type="button" class="btn btn-ghost btn-icon{% if class %} {{ class }}{% endif %}" data-theme-toggle aria-label="Switch between light and dark theme" title="Switch theme" hidden>
   {{ icon("moon", "theme-icon-dark") }}{{ icon("sun", "theme-icon-light") }}
 </button>
 {%- endmacro %}

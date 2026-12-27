@@ -107,11 +107,16 @@ def change_password():
     form = ChangePasswordForm()
     if form.validate_on_submit():
         if current_user.check_password(form.current_password.data):
-            current_user.set_password(form.new_password.data)
+            user = current_user._get_current_object()
+            user.set_password(form.new_password.data)
+            # A new password signs every other device out; this one stays in.
+            user.end_all_sessions()
             db.session.commit()
-            flash("Password updated.", "success")
+            login_user(user)
+            flash("Password updated. Other devices have been signed out.", "success")
             return redirect(url_for("auth.account"))
         form.current_password.errors.append("That isn't your current password.")
+    flash("Password not changed. Check the highlighted field.", "error")
     return _render_account(form, DeleteAccountForm(formdata=None), 400)
 
 
@@ -132,4 +137,5 @@ def delete_account():
             flash("Your account and all of its data have been deleted.", "success")
             return redirect(url_for("auth.login"))
         form.password.errors.append("That isn't your password.")
+    flash("Account not deleted. Check your password.", "error")
     return _render_account(ChangePasswordForm(formdata=None), form, 400)

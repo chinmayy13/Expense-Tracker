@@ -7,7 +7,7 @@ import os
 from flask import Flask, render_template, request
 from flask.sessions import SecureCookieSessionInterface
 from flask_wtf.csrf import CSRFError
-from sqlalchemy import event
+from sqlalchemy import event, select
 from sqlalchemy.engine import Engine
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -49,13 +49,21 @@ class _SessionInterface(SecureCookieSessionInterface):
         return request.is_secure
 
 
+def _unicode_lower(value):
+    return value.lower() if isinstance(value, str) else value
+
+
 @event.listens_for(Engine, "connect")
-def _enable_sqlite_foreign_keys(dbapi_connection, _record) -> None:
-    """SQLite ignores foreign keys unless asked on every connection."""
+def _configure_sqlite(dbapi_connection, _record) -> None:
+    """Make SQLite behave like PostgreSQL where the app relies on it."""
     if type(dbapi_connection).__module__.startswith("sqlite3"):
+        # Foreign keys are ignored unless asked for on every connection.
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
+        # The built-in lower() only folds ASCII, so a search for "épicerie"
+        # would miss "Épicerie".
+        dbapi_connection.create_function("lower", 1, _unicode_lower, deterministic=True)
 
 
 def create_app(test_config: dict | None = None) -> Flask:
@@ -87,11 +95,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(main_bp)
 
     @login_manager.user_loader
-    def load_user(user_id: str):
-        try:
-            return db.session.get(models.User, int(user_id))
-        except ValueError:
-            return None
+    def load_user(token: str):
+        return db.session.scalar(select(models.User).where(models.User.session_token == token))
 
     _register_templating(app)
     _register_security_headers(app)

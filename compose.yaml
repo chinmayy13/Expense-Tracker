@@ -1,20 +1,27 @@
 # The app with a PostgreSQL database, for running on your own server:
 #   docker compose up --build -d
 # Put SECRET_KEY (and optionally POSTGRES_PASSWORD, APP_TIMEZONE) in .env first.
+# POSTGRES_PASSWORD goes into a database URL as it is, so use only letters,
+# digits, "-" and "_" in it.
 services:
   web:
     build: .
     ports:
-      - "${PORT:-8000}:8000"
+      # Reachable from this machine only, for a reverse proxy running on it
+      # that terminates HTTPS (Caddy, nginx, Traefik). Publishing the port to
+      # the network would let anyone skip the proxy. To serve it directly,
+      # with no proxy, set BIND_ADDRESS=0.0.0.0 and TRUSTED_PROXIES=0.
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8000}:8000"
     environment:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env - see .env.example}
       DATABASE_URL: postgresql://expenses:${POSTGRES_PASSWORD:-expenses}@db:5432/expenses
       APP_TIMEZONE: ${APP_TIMEZONE:-UTC}
       CURRENCY_SYMBOL: ${CURRENCY_SYMBOL:-₹}
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
-      # Put a reverse proxy that terminates HTTPS (Caddy, nginx, Traefik) in
-      # front and leave this at 1. Set it to 0 if the port is exposed directly.
+      # One reverse proxy in front. Use 0 if the port is served directly.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-1}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
     depends_on:
       db:
         condition: service_healthy

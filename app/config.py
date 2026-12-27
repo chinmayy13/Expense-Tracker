@@ -64,6 +64,32 @@ def load_or_create_secret_key(instance_path: str) -> str:
     raise RuntimeError(f"{path} is empty. Delete it, or set SECRET_KEY.")
 
 
+def flag(name: str, value: str | None, default: bool) -> bool:
+    """Read an on/off setting. A blank value means the default.
+
+    Anything unrecognised is an error instead of a guess: a typo in
+    ALLOW_SIGNUP must not leave sign-up open on a private instance.
+    """
+    text = (value or "").strip().strip("\"'").lower()
+    if not text:
+        return default
+    if text in ("1", "true", "yes", "on"):
+        return True
+    if text in ("0", "false", "no", "off"):
+        return False
+    raise RuntimeError(f"{name} must be true or false, not {value!r}.")
+
+
+def whole_number(name: str, value: str | None, default: int) -> int:
+    """Read a non-negative whole number. A blank value means the default."""
+    text = (value or "").strip()
+    if not text:
+        return default
+    if not text.isdecimal():
+        raise RuntimeError(f"{name} must be a whole number, not {value!r}.")
+    return int(text)
+
+
 def default_config() -> dict:
     env = os.environ.get
     return {
@@ -81,14 +107,14 @@ def default_config() -> dict:
         # browsers may cache them for a long time.
         "SEND_FILE_MAX_AGE_DEFAULT": timedelta(days=365),
         # Rate limiting
-        "RATELIMIT_STORAGE_URI": env("RATELIMIT_STORAGE_URI", "memory://"),
+        "RATELIMIT_STORAGE_URI": (env("RATELIMIT_STORAGE_URI") or "").strip() or "memory://",
         "RATELIMIT_HEADERS_ENABLED": True,
         # Number of reverse proxies in front of the app whose X-Forwarded-*
         # headers are trusted. Hosting platforms have one; use 0 if the app
         # is exposed directly.
-        "TRUSTED_PROXIES": int(env("TRUSTED_PROXIES", "1")),
+        "TRUSTED_PROXIES": whole_number("TRUSTED_PROXIES", env("TRUSTED_PROXIES"), 1),
         # App settings
-        "CURRENCY_SYMBOL": env("CURRENCY_SYMBOL", "₹"),
+        "CURRENCY_SYMBOL": (env("CURRENCY_SYMBOL") or "").strip() or "₹",
         "TIMEZONE": timezone(env("APP_TIMEZONE")),
-        "ALLOW_SIGNUP": env("ALLOW_SIGNUP", "1").lower() not in ("0", "false", "no"),
+        "ALLOW_SIGNUP": flag("ALLOW_SIGNUP", env("ALLOW_SIGNUP"), True),
     }
