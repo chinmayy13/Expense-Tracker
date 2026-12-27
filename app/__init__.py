@@ -93,7 +93,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     limiter.init_app(app)
     login_manager.init_app(app)
     login_manager.login_view = "auth.login"
-    login_manager.login_message = None  # the login page speaks for itself
+    login_manager.login_message = None  # no flash on the redirect to the login page
 
     from app import models  # noqa: F401  (registers the tables)
     from app.auth import bp as auth_bp
