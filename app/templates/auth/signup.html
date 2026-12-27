@@ -1,0 +1,19 @@
+{% extends "layouts/auth.html" %}
+{% from "macros.html" import icon, field, password_field %}
+
+{% block title %}Create an account{% endblock %}
+
+{% block content %}
+<h2 class="auth-title">Create your account</h2>
+<p class="auth-sub">It takes a few seconds. No email needed.</p>
+
+<form method="post" action="{{ url_for('auth.signup') }}" class="form" novalidate>
+  {{ form.hidden_tag() }}
+  {{ field(form.username, hint="3 to 30 characters: letters, numbers, dots, dashes or underscores.", autocomplete="username", autocapitalize="none", spellcheck="false", autofocus=true, required=true) }}
+  {{ password_field(form.password, hint="At least 8 characters.", autocomplete="new-password", required=true) }}
+  {{ password_field(form.confirm_password, autocomplete="new-password", required=true) }}
+  <button type="submit" class="btn btn-primary btn-block btn-lg">Create account{{ icon("arrow-right") }}</button>
+</form>
+
+<p class="auth-alt">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+{% endblock %}

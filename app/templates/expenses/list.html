@@ -1,0 +1,109 @@
+{% extends "layouts/app.html" %}
+{% from "macros.html" import icon, category_icon %}
+
+{% block title %}Expenses{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Expenses</p>
+    <h1>{{ scope.month.label if scope.month else "All time" }}</h1>
+  </div>
+  {% if has_any %}
+    <a class="btn btn-secondary" href="{{ url_for('main.export_expenses', **filters) }}">{{ icon("download") }}Export CSV</a>
+  {% endif %}
+</header>
+
+{% if not has_any %}
+  {% include "_onboarding.html" %}
+{% else %}
+<form class="filters" method="get" action="{{ url_for('main.expenses') }}" role="search" data-autosubmit>
+  <div class="select-wrap">
+    <label class="sr-only" for="filter-month">Month</label>
+    <select class="input" id="filter-month" name="month">
+      <option value="all"{% if not scope.month %} selected{% endif %}>All time</option>
+      {% for option in months %}
+        <option value="{{ option.key }}"{% if option == scope.month %} selected{% endif %}>{{ option.label }}</option>
+      {% endfor %}
+    </select>
+    {{ icon("chevron-down") }}
+  </div>
+  <div class="select-wrap">
+    <label class="sr-only" for="filter-category">Category</label>
+    <select class="input" id="filter-category" name="category">
+      <option value="">All categories</option>
+      {% for category in categories %}
+        <option value="{{ category.key }}"{% if category.key == scope.category %} selected{% endif %}>{{ category.label }}</option>
+      {% endfor %}
+    </select>
+    {{ icon("chevron-down") }}
+  </div>
+  <div class="search-wrap">
+    <label class="sr-only" for="filter-q">Search descriptions</label>
+    {{ icon("search") }}
+    <input class="input" id="filter-q" type="search" name="q" value="{{ scope.q }}" placeholder="Search descriptions" maxlength="60" data-shortcut="/">
+  </div>
+  <button type="submit" class="btn btn-secondary filters-apply">Apply</button>
+</form>
+
+{% if page.total %}
+  <p class="summary">
+    <strong>{{ page.total }}</strong> expense{{ "" if page.total == 1 else "s" }} · <strong>{{ total | money }}</strong>
+    {% if scope.q and scope.month %}
+      · <a href="{{ url_for('main.expenses', month='all', q=scope.q, category=scope.category or None) }}">Search all time</a>
+    {% endif %}
+  </p>
+
+  <div class="card ledger">
+    {% for day in days %}
+      <section class="ledger-day" aria-label="{{ day.date | relative_day }}">
+        <h2 class="ledger-date"><span>{{ day.date | relative_day }}</span><span class="num">{{ day.total | money }}</span></h2>
+        <ul>
+          {% for expense in day.expenses %}
+            <li>
+              <a class="ledger-row" href="{{ url_for('main.edit_expense', expense_id=expense.id, next=request.full_path) }}">
+                {{ category_icon(expense.category_info) }}
+                <span class="ledger-text">
+                  <span class="ledger-name">{{ expense.description }}</span>
+                  <span class="ledger-meta">{{ expense.category_info.label }}{% if expense.recurring %}<span class="tag">{{ icon("repeat") }}Monthly</span>{% endif %}</span>
+                </span>
+                <span class="ledger-amount num">{{ expense.amount_cents | money }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endfor %}
+  </div>
+
+  {% if page.pages > 1 %}
+    <nav class="pager" aria-label="Pages">
+      {% if page.has_prev %}
+        <a class="btn btn-secondary" href="{{ url_for('main.expenses', page=page.prev_num, **filters) }}" rel="prev">{{ icon("chevron-left") }}Newer</a>
+      {% else %}
+        <span class="btn btn-secondary is-disabled" aria-hidden="true">{{ icon("chevron-left") }}Newer</span>
+      {% endif %}
+      <span class="pager-status">Page {{ page.page }} of {{ page.pages }}</span>
+      {% if page.has_next %}
+        <a class="btn btn-secondary" href="{{ url_for('main.expenses', page=page.next_num, **filters) }}" rel="next">Older{{ icon("chevron-right") }}</a>
+      {% else %}
+        <span class="btn btn-secondary is-disabled" aria-hidden="true">Older{{ icon("chevron-right") }}</span>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% else %}
+  <section class="card empty">
+    <h2>Nothing matches</h2>
+    <p>
+      {% if scope.q %}No expense {{ "in " ~ scope.month.label if scope.month else "" }} mentions &ldquo;{{ scope.q }}&rdquo;.
+      {% elif scope.month %}No expenses were recorded for {{ scope.month.label }}{{ " in this category" if scope.category else "" }}.
+      {% else %}No expenses in this category yet.{% endif %}
+    </p>
+    <div class="empty-actions">
+      {% if scope.q or scope.category %}<a class="btn btn-secondary" href="{{ url_for('main.expenses', month=scope.month_key) }}">Clear filters</a>{% endif %}
+      <a class="btn btn-primary" href="{{ url_for('main.new_expense') }}">{{ icon("plus") }}Add expense</a>
+    </div>
+  </section>
+{% endif %}
+{% endif %}
+{% endblock %}

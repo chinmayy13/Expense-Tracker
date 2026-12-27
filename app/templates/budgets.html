@@ -1,0 +1,66 @@
+{% extends "layouts/app.html" %}
+{% from "macros.html" import icon, category_icon, meter, budget_status %}
+
+{% block title %}Budgets{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Budgets</p>
+    <h1>Monthly limits</h1>
+  </div>
+</header>
+
+<p class="lede">Set how much you want to spend in each category. Limits repeat every month; the bars show {{ month.name }} so far.</p>
+
+{% if summary %}
+  <section class="card budget-summary" aria-labelledby="summary-title">
+    <div class="card-head">
+      <h2 class="card-label" id="summary-title">All budgets · {{ month.name }}</h2>
+      {{ budget_status(summary.state) }}
+    </div>
+    <p class="figure figure-lg">
+      {% if summary.left >= 0 %}{{ summary.left | money(trim=true) }} <span>left to spend</span>{% else %}{{ (-summary.left) | money(trim=true) }} <span>over budget</span>{% endif %}
+    </p>
+    {{ meter(summary.spent, summary.limit, summary.state, "%d%% of the monthly budget used" | format(percent(summary.spent, summary.limit))) }}
+    <p class="meta">
+      {{ summary.spent | money(trim=true) }} of {{ summary.limit | money(trim=true) }} used
+      {% if summary.over_count %} · {{ summary.over_count }} categor{{ "y" if summary.over_count == 1 else "ies" }} over{% endif %}
+    </p>
+  </section>
+{% endif %}
+
+<form method="post" class="card budget-form" novalidate>
+  {{ form.hidden_tag() }}
+  <ul class="budget-rows">
+    {% for row in rows %}
+      {% set f = form[row.category.key] %}
+      <li class="budget-row{% if f.errors %} has-error{% endif %}">
+        {{ category_icon(row.category) }}
+        <div class="budget-info">
+          <label class="budget-name" for="{{ f.id }}">{{ row.category.label }}</label>
+          {% if row.limit %}
+            {{ meter(row.spent, row.limit, row.state, "%d%% used" | format(percent(row.spent, row.limit))) }}
+            <p class="meta">
+              {{ row.spent | money(trim=true) }} of {{ row.limit | money(trim=true) }}
+              {% if row.state == "over" %} · <span class="text-bad">{{ (-row.left) | money(trim=true) }} over</span>
+              {% else %} · {{ row.left | money(trim=true) }} left{% endif %}
+            </p>
+          {% else %}
+            <p class="meta">No limit{% if row.spent %} · {{ row.spent | money(trim=true) }} spent this month{% endif %}</p>
+          {% endif %}
+          {% if f.errors %}<p class="error" id="{{ f.id }}-error">{{ icon("circle-alert") }}{{ f.errors | join(" ") }}</p>{% endif %}
+        </div>
+        <div class="money-input">
+          <span aria-hidden="true">{{ currency_symbol }}</span>
+          {% if f.errors %}{{ f(class="input", aria_invalid="true", aria_describedby=f.id ~ "-error") }}{% else %}{{ f(class="input") }}{% endif %}
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary btn-lg">{{ icon("check") }}Save budgets</button>
+    <p class="hint">Leave a limit blank to stop tracking that category.</p>
+  </div>
+</form>
+{% endblock %}

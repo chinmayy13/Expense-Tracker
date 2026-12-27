@@ -1,0 +1,176 @@
+{% extends "layouts/app.html" %}
+{% from "macros.html" import icon, csrf, category_icon, meter, hbar, budget_status %}
+
+{% block title %}{{ month.label }}{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Dashboard</p>
+    <h1>{{ month.label }}</h1>
+  </div>
+  <nav class="stepper" aria-label="Month">
+    <a class="btn btn-secondary btn-icon" href="{{ url_for('main.dashboard', month=month.prev().key) }}" aria-label="{{ month.prev().label }}" title="{{ month.prev().label }}">{{ icon("chevron-left") }}</a>
+    {% if is_current %}
+      <span class="stepper-label">This month</span>
+      <span class="btn btn-secondary btn-icon is-disabled" aria-hidden="true">{{ icon("chevron-right") }}</span>
+    {% else %}
+      <a class="stepper-label" href="{{ url_for('main.dashboard') }}">Back to this month</a>
+      <a class="btn btn-secondary btn-icon" href="{{ url_for('main.dashboard', month=month.next().key) }}" aria-label="{{ month.next().label }}" title="{{ month.next().label }}">{{ icon("chevron-right") }}</a>
+    {% endif %}
+  </nav>
+</header>
+
+{% if has_sample %}
+  <div class="notice">
+    {{ icon("sparkles") }}
+    <p>You're looking at sample data.</p>
+    <form method="post" action="{{ url_for('main.remove_sample_data') }}">
+      {{ csrf() }}
+      <button type="submit" class="btn btn-secondary btn-sm">Remove it</button>
+    </form>
+  </div>
+{% endif %}
+
+{% if not has_any %}
+  {% include "_onboarding.html" %}
+{% elif not count %}
+  <section class="card empty">
+    <h2>No expenses in {{ month.label }}</h2>
+    <p>Nothing was recorded for this month.</p>
+    <div class="empty-actions">
+      <a class="btn btn-primary" href="{{ url_for('main.new_expense') }}">{{ icon("plus") }}Add expense</a>
+      {% if not is_current %}<a class="btn btn-secondary" href="{{ url_for('main.dashboard') }}">Back to this month</a>{% endif %}
+    </div>
+  </section>
+{% else %}
+<div class="dash">
+  <section class="card hero" aria-labelledby="hero-title">
+    <div class="card-head">
+      <div>
+        <h2 class="card-label" id="hero-title">{{ "Spent so far" if is_current else "Total spent" }}</h2>
+        <p class="hero-figure"><span class="hl">{{ total | money(trim=true) }}</span></p>
+        {% if change is none %}
+          <p class="delta">Nothing in {{ compare_label }} to compare with</p>
+        {% elif change > 0 %}
+          <p class="delta delta-bad">{{ icon("trending-up") }}<strong>{{ change }}% more</strong> than {{ compare_label }} <span class="delta-ref">({{ previous_total | money(trim=true) }})</span></p>
+        {% elif change < 0 %}
+          <p class="delta delta-good">{{ icon("trending-down") }}<strong>{{ -change }}% less</strong> than {{ compare_label }} <span class="delta-ref">({{ previous_total | money(trim=true) }})</span></p>
+        {% else %}
+          <p class="delta">{{ icon("minus") }}Level with {{ compare_label }} <span class="delta-ref">({{ previous_total | money(trim=true) }})</span></p>
+        {% endif %}
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm chart-toggle" data-chart-toggle="daily-chart" aria-pressed="false" hidden>{{ icon("table-2") }}Table</button>
+    </div>
+
+    <figure class="chart" id="daily-chart" data-chart="columns"
+            data-symbol="{{ currency_symbol }}" data-indian="{{ 'true' if indian_grouping else 'false' }}"
+            data-reference="{{ daily_average / 100 }}" data-reference-label="Daily average {{ daily_average | money(trim=true) }}"
+            data-label-every="5">
+      <figcaption class="chart-caption">Spending per day</figcaption>
+      <div class="chart-plot" aria-hidden="true"></div>
+      <div class="chart-table">
+        <table>
+          <thead><tr><th scope="col">Day</th><th scope="col" class="num">Spent</th></tr></thead>
+          <tbody>
+            {% for day in daily %}
+              <tr data-label="{{ day.date.day }}" data-title="{{ day.date.strftime('%a') }} {{ day.date.day }} {{ day.date.strftime('%b') }}" data-value="{{ day.amount / 100 }}" data-display="{{ day.amount | money }}"{% if day.date > today %} data-future="true"{% endif %}>
+                <th scope="row">{{ day.date.strftime('%a') }} {{ day.date.day }} {{ day.date.strftime('%b') }}</th>
+                <td class="num">{{ day.amount | money }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </figure>
+  </section>
+
+  <section class="card budget-card" aria-labelledby="budget-title">
+    <div class="card-head">
+      <h2 class="card-label" id="budget-title">Budget</h2>
+      {% if budget %}{{ budget_status(budget.state) }}{% endif %}
+    </div>
+    {% if budget %}
+      <p class="figure">
+        {% if budget.left >= 0 %}{{ budget.left | money(trim=true) }} <span>left</span>{% else %}{{ (-budget.left) | money(trim=true) }} <span>over</span>{% endif %}
+      </p>
+      {{ meter(budget.spent, budget.limit, budget.state, "%d%% of the monthly budget used" | format(percent(budget.spent, budget.limit))) }}
+      <p class="meta">{{ budget.spent | money(trim=true) }} of {{ budget.limit | money(trim=true) }} used</p>
+
+      <ul class="meter-list">
+        {% for row in budget_rows %}
+          <li>
+            <span class="meter-name">{{ row.category.label }}</span>
+            <span class="meter-value">{{ percent(row.spent, row.limit) }}%</span>
+            {{ meter(row.spent, row.limit, row.state, "%s: %d%% used" | format(row.category.label, percent(row.spent, row.limit))) }}
+          </li>
+        {% endfor %}
+      </ul>
+      <a class="card-link" href="{{ url_for('main.budgets') }}">Manage budgets{{ icon("arrow-right") }}</a>
+    {% else %}
+      <p class="card-empty">Set a monthly limit for each category and watch it fill up here.</p>
+      <a class="btn btn-secondary" href="{{ url_for('main.budgets') }}">{{ icon("piggy-bank") }}Set budgets</a>
+    {% endif %}
+  </section>
+
+  <div class="tiles">
+    <div class="tile">
+      <p class="tile-label">Daily average</p>
+      <p class="tile-value">{{ daily_average | money(trim=true) }}</p>
+      <p class="tile-note">over {{ days_counted }} day{{ "" if days_counted == 1 else "s" }}</p>
+    </div>
+    <div class="tile">
+      <p class="tile-label">Expenses</p>
+      <p class="tile-value">{{ count }}</p>
+      <p class="tile-note">{{ "logged this month" if is_current else "logged" }}</p>
+    </div>
+    <div class="tile">
+      <p class="tile-label">Largest</p>
+      <p class="tile-value">{{ largest.amount_cents | money(trim=true) }}</p>
+      <p class="tile-note">{{ largest.description }} · {{ largest.date.day }} {{ largest.date.strftime('%b') }}</p>
+    </div>
+    <div class="tile">
+      <p class="tile-label">Recurring</p>
+      <p class="tile-value">{{ recurring | money(trim=true) }}</p>
+      <p class="tile-note">{{ percent(recurring, total) }}% of the month</p>
+    </div>
+  </div>
+
+  <section class="card breakdown" aria-labelledby="breakdown-title">
+    <div class="card-head">
+      <h2 class="card-title" id="breakdown-title">Where it went</h2>
+      <a class="card-link" href="{{ url_for('main.reports') }}">Reports{{ icon("arrow-right") }}</a>
+    </div>
+    <ul class="rank-list">
+      {% for row in breakdown %}
+        <li>
+          {{ category_icon(row.category) }}
+          <a class="rank-name" href="{{ url_for('main.expenses', month=month.key, category=row.category.key) }}">{{ row.category.label }}</a>
+          <span class="rank-value">{{ row.amount | money(trim=true) }}</span>
+          {{ hbar(row.bar) }}
+          <span class="rank-share">{{ row.share }}%</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="card recent" aria-labelledby="recent-title">
+    <div class="card-head">
+      <h2 class="card-title" id="recent-title">Latest</h2>
+      <a class="card-link" href="{{ url_for('main.expenses', month=month.key) }}">All {{ count }}{{ icon("arrow-right") }}</a>
+    </div>
+    <ul class="slip">
+      {% for expense in recent %}
+        <li>
+          <a href="{{ url_for('main.edit_expense', expense_id=expense.id, next=request.full_path) }}">
+            <span class="slip-main"><span class="slip-name">{{ expense.description }}</span><i aria-hidden="true"></i><span class="slip-amount">{{ expense.amount_cents | money }}</span></span>
+            <span class="slip-meta">{{ expense.date | relative_day }} · {{ expense.category_info.label }}{% if expense.recurring %} · monthly{% endif %}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

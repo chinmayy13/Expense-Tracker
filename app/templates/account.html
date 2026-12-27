@@ -1,0 +1,79 @@
+{% extends "layouts/app.html" %}
+{% from "macros.html" import icon, csrf, password_field %}
+
+{% block title %}Account{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Account</p>
+    <h1>{{ current_user.username }}</h1>
+  </div>
+  <form method="post" action="{{ url_for('auth.logout') }}">
+    {{ csrf() }}
+    <button type="submit" class="btn btn-secondary">{{ icon("log-out") }}Log out</button>
+  </form>
+</header>
+
+<div class="stack">
+  <section class="card profile">
+    <span class="avatar avatar-lg" aria-hidden="true">{{ current_user.username[0] | upper }}</span>
+    <div>
+      <p class="profile-name">{{ current_user.username }}</p>
+      <p class="meta">Member since {{ current_user.created_at.strftime('%B %Y') }} · {{ expense_count }} expense{{ "" if expense_count == 1 else "s" }} logged</p>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="data-title">
+    <h2 class="card-title" id="data-title">Your data</h2>
+    <ul class="settings">
+      <li>
+        <div>
+          <p class="settings-name">Export everything</p>
+          <p class="meta">Download every expense as a CSV file for a spreadsheet.</p>
+        </div>
+        <a class="btn btn-secondary" href="{{ url_for('main.export_expenses', month='all') }}">{{ icon("download") }}Download CSV</a>
+      </li>
+      {% if has_sample %}
+        <li>
+          <div>
+            <p class="settings-name">Sample data</p>
+            <p class="meta">Remove the example expenses and budgets. Anything you added or edited stays.</p>
+          </div>
+          <form method="post" action="{{ url_for('main.remove_sample_data') }}">
+            {{ csrf() }}
+            <input type="hidden" name="next" value="{{ url_for('auth.account') }}">
+            <button type="submit" class="btn btn-secondary">Remove sample data</button>
+          </form>
+        </li>
+      {% endif %}
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="password-title">
+    <h2 class="card-title" id="password-title">Change password</h2>
+    <form method="post" action="{{ url_for('auth.change_password') }}" class="form form-narrow" novalidate>
+      {{ csrf() }}
+      {{ password_field(password_form.current_password, autocomplete="current-password", required=true) }}
+      {{ password_field(password_form.new_password, hint="At least 8 characters.", autocomplete="new-password", required=true) }}
+      {{ password_field(password_form.confirm_password, autocomplete="new-password", required=true) }}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Update password</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card card-danger" aria-labelledby="delete-title">
+    <h2 class="card-title" id="delete-title">Delete account</h2>
+    <p class="meta">This permanently deletes your account, expenses and budgets. It can't be undone.</p>
+    <form method="post" action="{{ url_for('auth.delete_account') }}" class="form form-narrow" novalidate
+          data-confirm="Your account and every expense in it will be deleted for good." data-confirm-title="Delete your account?" data-confirm-action="Delete account">
+      {{ csrf() }}
+      {{ password_field(delete_form.password, hint="Enter your password to confirm.", autocomplete="current-password", required=true) }}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-danger">{{ icon("trash-2") }}Delete my account</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

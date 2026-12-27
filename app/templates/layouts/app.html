@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, logo, csrf, theme_toggle %}
+
+{% set nav = [
+  ("main.dashboard", "Dashboard", "layout-dashboard", ["main.dashboard"]),
+  ("main.expenses", "Expenses", "receipt-text", ["main.expenses", "main.new_expense", "main.edit_expense"]),
+  ("main.budgets", "Budgets", "piggy-bank", ["main.budgets"]),
+  ("main.reports", "Reports", "chart-column", ["main.reports"]),
+] %}
+
+{% block body_class %}app{% endblock %}
+
+{% block body %}
+<a class="skip-link" href="#main">Skip to content</a>
+
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('main.dashboard') }}">{{ logo() }}<span>Expense Tracker</span></a>
+
+    <a class="btn btn-primary btn-block" href="{{ url_for('main.new_expense') }}" data-shortcut="n">
+      {{ icon("plus") }}Add expense<kbd aria-hidden="true">N</kbd>
+    </a>
+
+    <nav class="nav" aria-label="Main">
+      {% for endpoint, label, glyph, active_on in nav %}
+        <a href="{{ url_for(endpoint) }}"{% if request.endpoint in active_on %} aria-current="page"{% endif %}>{{ icon(glyph) }}{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="sidebar-foot">
+      <a class="userchip" href="{{ url_for('auth.account') }}"{% if request.endpoint == "auth.account" %} aria-current="page"{% endif %}>
+        <span class="avatar" aria-hidden="true">{{ current_user.username[0] | upper }}</span>
+        <span class="userchip-text"><span class="userchip-name">{{ current_user.username }}</span><span class="userchip-sub">Account</span></span>
+      </a>
+      {{ theme_toggle() }}
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        {{ csrf() }}
+        <button type="submit" class="btn btn-ghost btn-icon" aria-label="Log out" title="Log out">{{ icon("log-out") }}</button>
+      </form>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('main.dashboard') }}">{{ logo() }}<span>Expense Tracker</span></a>
+    <div class="topbar-actions">
+      {{ theme_toggle() }}
+      <a class="avatar" href="{{ url_for('auth.account') }}" aria-label="Account">{{ current_user.username[0] | upper }}</a>
+    </div>
+  </header>
+
+  <main id="main" class="main" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <nav class="tabbar" aria-label="Main">
+    {% for endpoint, label, glyph, active_on in nav %}
+      {% if loop.index == 3 %}
+        <a class="tabbar-add" href="{{ url_for('main.new_expense') }}" aria-label="Add expense">{{ icon("plus") }}</a>
+      {% endif %}
+      <a href="{{ url_for(endpoint) }}"{% if request.endpoint in active_on %} aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span></a>
+    {% endfor %}
+  </nav>
+</div>
+
+<dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+  <h2 id="confirm-title" data-confirm-title>Are you sure?</h2>
+  <p data-confirm-message></p>
+  <div class="dialog-actions">
+    <button type="button" class="btn btn-secondary" data-confirm-cancel>Cancel</button>
+    <button type="button" class="btn btn-danger" data-confirm-accept>Delete</button>
+  </div>
+</dialog>
+{% endblock %}

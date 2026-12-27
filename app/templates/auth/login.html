@@ -1,0 +1,22 @@
+{% extends "layouts/auth.html" %}
+{% from "macros.html" import icon, field, password_field %}
+
+{% block title %}Log in{% endblock %}
+
+{% block content %}
+<h2 class="auth-title">Welcome back</h2>
+<p class="auth-sub">Log in to see this month's spending.</p>
+
+<form method="post" action="{{ url_for('auth.login') }}" class="form" novalidate>
+  {{ form.hidden_tag() }}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  {{ field(form.username, autocomplete="username", autocapitalize="none", spellcheck="false", autofocus=true, required=true) }}
+  {{ password_field(form.password, autocomplete="current-password", required=true) }}
+  <label class="check">{{ form.remember(class="check-input") }}<span>{{ form.remember.label.text }}</span></label>
+  <button type="submit" class="btn btn-primary btn-block btn-lg">Log in{{ icon("arrow-right") }}</button>
+</form>
+
+{% if allow_signup %}
+  <p class="auth-alt">New here? <a href="{{ url_for('auth.signup') }}">Create an account</a></p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,89 @@
+{# Shared building blocks. Import what you need: {% from "macros.html" import icon %} #}
+
+{% macro icon(name, class="") -%}
+<svg class="icon{% if class %} {{ class }}{% endif %}" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='img/icons.svg') }}#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro logo() -%}
+<svg class="logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+  <rect class="logo-tile" width="32" height="32" rx="9"></rect>
+  <rect class="logo-line" x="8" y="8.5" width="11" height="2.5" rx="1.25"></rect>
+  <rect class="logo-mark" x="6" y="13.25" width="20" height="5.5" rx="1.75"></rect>
+  <rect class="logo-line" x="8" y="21" width="7" height="2.5" rx="1.25"></rect>
+</svg>
+{%- endmacro %}
+
+{% macro csrf() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}
+
+{% macro category_icon(category, class="") -%}
+<span class="cat cat-{{ category.key }}{% if class %} {{ class }}{% endif %}">{{ icon(category.icon) }}</span>
+{%- endmacro %}
+
+{# A budget meter: how much of a limit is used. `state` is ok, near or over. #}
+{% macro meter(spent, limit, state, label) -%}
+{% set fill = [100, spent * 100 / limit] | min if limit else 0 %}
+<svg class="meter meter-{{ state }}" role="img" aria-label="{{ label }}" width="100%" height="8">
+  <rect class="meter-track" width="100%" height="8" rx="4"></rect>
+  {% if spent > 0 %}<rect class="meter-fill" width="{{ [fill, 1.5] | max | round(2) }}%" height="8" rx="4"></rect>{% endif %}
+</svg>
+{%- endmacro %}
+
+{# A horizontal bar for ranked lists. The second rect squares off the baseline end. #}
+{% macro hbar(percent_of_max) -%}
+<svg class="hbar" aria-hidden="true" focusable="false" width="100%" height="8">
+  <rect width="{{ percent_of_max | round(2) }}%" height="8" rx="4"></rect>
+  <rect width="4" height="8"></rect>
+</svg>
+{%- endmacro %}
+
+{% macro budget_status(state) -%}
+{% set label = {"ok": "On track", "near": "Close to limit", "over": "Over budget"}[state] %}
+{% set glyph = {"ok": "circle-check", "near": "triangle-alert", "over": "circle-alert"}[state] %}
+<span class="status status-{{ state }}">{{ icon(glyph) }}{{ label }}</span>
+{%- endmacro %}
+
+{# A labelled form control with its hint and errors wired up for screen readers. #}
+{% macro field(f, hint=None, class="input") -%}
+{% set described = [] %}
+{% if hint %}{% set _ = described.append(f.id ~ "-hint") %}{% endif %}
+{% if f.errors %}{% set _ = described.append(f.id ~ "-error") %}{% endif %}
+<div class="field{% if f.errors %} has-error{% endif %}">
+  {{ f.label(class="label") }}
+  {% if described %}
+    {{ f(class=class, aria_describedby=described | join(" "), aria_invalid="true" if f.errors else "false", **kwargs) }}
+  {% else %}
+    {{ f(class=class, **kwargs) }}
+  {% endif %}
+  {% if hint %}<p class="hint" id="{{ f.id }}-hint">{{ hint }}</p>{% endif %}
+  {% if f.errors %}<p class="error" id="{{ f.id }}-error">{{ icon("circle-alert") }}{{ f.errors | join(" ") }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro password_field(f, hint=None) -%}
+{% set described = [] %}
+{% if hint %}{% set _ = described.append(f.id ~ "-hint") %}{% endif %}
+{% if f.errors %}{% set _ = described.append(f.id ~ "-error") %}{% endif %}
+<div class="field{% if f.errors %} has-error{% endif %}">
+  {{ f.label(class="label") }}
+  <div class="input-wrap">
+    {% if described %}
+      {{ f(class="input", aria_describedby=described | join(" "), aria_invalid="true" if f.errors else "false", **kwargs) }}
+    {% else %}
+      {{ f(class="input", **kwargs) }}
+    {% endif %}
+    <button type="button" class="input-action" data-toggle-password="{{ f.id }}" aria-label="Show password" aria-pressed="false" hidden>
+      {{ icon("eye", "when-off") }}{{ icon("eye-off", "when-on") }}
+    </button>
+  </div>
+  {% if hint %}<p class="hint" id="{{ f.id }}-hint">{{ hint }}</p>{% endif %}
+  {% if f.errors %}<p class="error" id="{{ f.id }}-error">{{ icon("circle-alert") }}{{ f.errors | join(" ") }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro theme_toggle(class="") -%}
+<button type="button" class="btn btn-ghost btn-icon{% if class %} {{ class }}{% endif %}" data-theme-toggle aria-label="Switch between light and dark theme" title="Switch theme">
+  {{ icon("moon", "theme-icon-dark") }}{{ icon("sun", "theme-icon-light") }}
+</button>
+{%- endmacro %}
