@@ -86,15 +86,25 @@ A health check is available at `/healthz`.
 
 ### Render
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/chinmayy13/Expense-Tracker)
+
 [`render.yaml`](render.yaml) describes a web service and a PostgreSQL
-database, with a generated `SECRET_KEY`.
+database in Render's Singapore region, with a generated `SECRET_KEY`. Use the
+button, or:
 
-1. Push this repository to GitHub.
-2. In the Render dashboard choose **New > Blueprint** and pick the repository.
-3. Review the plan and apply it.
+1. In the Render dashboard choose **New > Blueprint**.
+2. Click **Connect** next to this repository and link the `main` branch.
+3. Review the two resources and click **Deploy Blueprint**.
 
-Change `APP_TIMEZONE` in `render.yaml` if you are not in India. The file asks
-for Render's free plans; check their current limits before relying on them.
+If you are not in or near India, change `region` (in both places) and
+`APP_TIMEZONE` in `render.yaml` first; the region cannot be changed once the
+resources exist.
+
+The file asks for Render's free plans. As of December 2026, a free web
+service sleeps after 15 minutes without traffic and takes about a minute to
+wake. A free PostgreSQL database expires 30 days after it is created, and
+Render deletes it 14 days later unless you move it to a paid plan. A
+workspace can have one free database.
 
 ### Docker
 
