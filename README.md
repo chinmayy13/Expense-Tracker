@@ -1,10 +1,11 @@
 # Expense Tracker
 
-A small web app for tracking what you spend: log expenses, set a monthly
-limit for each category, and see where each month's money went.
+A web app for tracking what you spend. Log expenses, set a monthly limit for
+each category, and see where each month's money went.
 
-Built with Flask. Runs on SQLite with no configuration, or on PostgreSQL in
-production.
+Live at <https://expense-tracker-bqzq.onrender.com>. It runs on Render's free
+plan, so the first page can take about a minute to load if the app has been
+idle for 15 minutes.
 
 ![Dashboard](docs/screenshots/dashboard-light.png)
 
@@ -17,18 +18,18 @@ More screenshots: [expenses](docs/screenshots/expenses.png),
 
 ## Features
 
-- Dashboard for any month: total so far, comparison with the same days of
-  the previous month, spending per day, breakdown by category, largest and
-  recurring expenses.
-- Expenses grouped by day, with filters for month and category, search,
-  paging and CSV export.
-- Budgets per category, with a warning at 80% and when you go over.
+- The dashboard shows one month: the total, spending per day and by category,
+  the largest and recurring expenses, and how the total compares with the same
+  days of the previous month.
+- Expenses are grouped by day. Filter them by month and category, search, or
+  export them to CSV.
+- Budgets warn you at 80% of a category's limit, and again when you go over.
 - Reports over the last 3, 6 or 12 months.
-- Accounts: each person sees only their own data. Change your password or
-  delete your account and everything in it.
-- Sample data you can load to look around, and remove with one click.
-- Light and dark themes, a layout that works on a phone, and keyboard
-  shortcuts (`N` adds an expense, `/` jumps to search).
+- Each person sees only their own data, and can delete their account and
+  everything in it.
+- Sample data to look around with, which you can remove afterwards.
+- Light and dark themes, and a layout for phones. `N` adds an expense and `/`
+  jumps to search.
 - Every page works without JavaScript; charts fall back to tables.
 
 ## Run it locally
@@ -49,17 +50,14 @@ Open <http://127.0.0.1:5000>, create an account, and choose **Load sample
 data** if you want something to look at. If port 5000 is taken (AirPlay uses
 it on macOS), add `--port 5001`.
 
-The database is a SQLite file at `instance/expenses.db`.
-
-Data from the earlier prototype of this project is not carried over: the
-tables changed, and `instance/expenses.db` is no longer kept in the
-repository. If you have a copy you changed locally, move it aside before
-pulling.
+The database is a SQLite file at `instance/expenses.db`. Data from the old
+prototype is not migrated, so if you have a copy of that file with your own
+changes, move it aside before pulling.
 
 ## Configuration
 
-Settings are environment variables. Locally you can put them in a `.env` file
-(copy [`.env.example`](.env.example)); on a host, set them in its dashboard.
+Settings are environment variables. Locally, copy
+[`.env.example`](.env.example) to `.env`; the comments in it explain each one.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
@@ -75,45 +73,55 @@ Settings are environment variables. Locally you can put them in a `.env` file
 
 ## Deploy
 
-The app is a standard WSGI app served by Gunicorn. On start it brings the
-database schema up to date and then serves:
+This updates the database schema, then starts Gunicorn:
 
 ```bash
 flask --app wsgi db upgrade && gunicorn -c gunicorn.conf.py wsgi:app
 ```
 
-A health check is available at `/healthz`.
+A host that runs a [`Procfile`](Procfile) or builds a
+[`Dockerfile`](Dockerfile) can run the app as it is; with both present, some
+hosts pick the `Dockerfile`. The health check is at `/healthz`.
+
+Set `SECRET_KEY`, and use PostgreSQL unless `instance/` is on a persistent
+disk. Most hosts wipe that folder on every deploy, which deletes the SQLite
+file and the generated key, and losing the key signs everyone out.
+
+Serve it over HTTPS. The session cookie is marked `Secure` and HSTS is sent
+whenever a request arrives over HTTPS. Set `TRUSTED_PROXIES` to the number of
+proxies in front of the app, so rate limits see the visitor's address and not
+the proxy's.
 
 ### Render
 
-[`render.yaml`](render.yaml) describes a web service and a PostgreSQL
-database, with a generated `SECRET_KEY`.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/chinmayy13/Expense-Tracker)
 
-1. Push this repository to GitHub.
-2. In the Render dashboard choose **New > Blueprint** and pick the repository.
-3. Review the plan and apply it.
+[`render.yaml`](render.yaml) creates a web service and a PostgreSQL database
+in Oregon, both on free plans, and generates `SECRET_KEY`. Use the button, or
+choose **New > Blueprint** in the Render dashboard, connect this repository
+and click **Deploy Blueprint**.
 
-Change `APP_TIMEZONE` in `render.yaml` if you are not in India. The file asks
-for Render's free plans; check their current limits before relying on them.
+For your own copy, set `region` (in both places) and `APP_TIMEZONE` in
+`render.yaml` first. The region cannot be changed once the resources exist;
+Singapore is the closest one to India.
+
+As of December 2026, a free PostgreSQL database has no backups and expires 30
+days after it is created. Render deletes it 14 days later unless you move it
+to a paid plan. A workspace can have one free database.
 
 ### Docker
 
-With PostgreSQL, using [`compose.yaml`](compose.yaml):
+With PostgreSQL:
 
 ```bash
 echo "SECRET_KEY=$(python -c 'import secrets; print(secrets.token_hex(32))')" >> .env
 docker compose up --build -d
 ```
 
-The app is then on port 8000 of that machine only (`127.0.0.1`). Put a reverse
-proxy that terminates HTTPS in front of it (Caddy, nginx, Traefik). To serve
-the port to the network directly instead, with no proxy, add
-`BIND_ADDRESS=0.0.0.0` and `TRUSTED_PROXIES=0` to `.env`. A proxy that runs in
-Docker itself should join this Compose project's network and forward to
-`web:8000`; leave `TRUSTED_PROXIES` at `1` for that.
-
-If you set `POSTGRES_PASSWORD`, use only letters, digits, `-` and `_`: it is
-placed in a database URL as it is.
+The app listens on `127.0.0.1:8000`, for a reverse proxy on the same machine
+that handles HTTPS. The comments in [`compose.yaml`](compose.yaml) cover
+running without a proxy, a proxy that is itself in Docker, and the characters
+`POSTGRES_PASSWORD` can contain.
 
 As a single container with SQLite, keeping the data in a volume:
 
@@ -122,28 +130,7 @@ docker build -t expense-tracker .
 docker run -d -p 127.0.0.1:8000:8000 -v expense-data:/app/instance expense-tracker
 ```
 
-That publishes the port to the machine itself, for a reverse proxy running on
-it. To serve the port to the network directly, with no proxy, use
-`-p 8000:8000 -e TRUSTED_PROXIES=0`.
-
-### Other hosts
-
-A host that runs a [`Procfile`](Procfile) or builds a
-[`Dockerfile`](Dockerfile) can run the app as it is. When both are present
-some hosts pick the `Dockerfile`. Set `SECRET_KEY` and `DATABASE_URL` either
-way.
-
-### Production checklist
-
-- Set `SECRET_KEY`. Without it a key is generated in `instance/`, which most
-  hosts wipe on every deploy, signing everyone out.
-- Use PostgreSQL, or keep `instance/` on a persistent disk. On a host with a
-  temporary filesystem the SQLite file is lost on every deploy.
-- Serve it over HTTPS. The session cookie is marked `Secure` and HSTS is sent
-  whenever a request arrives over HTTPS.
-- Set `TRUSTED_PROXIES` to the number of proxies in front of the app, so rate
-  limits see the visitor's address and not the proxy's.
-- Back up the database.
+Without a proxy, use `-p 8000:8000 -e TRUSTED_PROXIES=0`.
 
 ## Development
 
@@ -159,41 +146,24 @@ After changing a model, create a migration and review it before committing:
 flask --app wsgi db migrate -m "describe the change"
 ```
 
-GitHub Actions runs the tests, the linter and a migration check on every push
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+[GitHub Actions](.github/workflows/ci.yml) runs the tests, the linter and a
+migration check on every push.
 
-### Layout
+The pages are in `app/main.py` and `app/auth.py`, and the queries behind the
+numbers are in `app/stats.py`. Money is stored as whole paise or cents, never
+floats.
 
-```text
-app/
-  __init__.py     application factory, security headers, error pages
-  config.py       settings from environment variables
-  models.py       User, Expense, Budget
-  forms.py        form validation
-  auth.py         log in, sign up, account
-  main.py         dashboard, expenses, budgets, reports
-  stats.py        the queries behind the numbers
-  utils.py        months, money formatting, safe redirects
-  sample_data.py  demo data
-  templates/      Jinja templates
-  static/         CSS, JavaScript, fonts, icons
-migrations/       database migrations (Alembic)
-tests/            pytest suite
-```
+## Security
 
-### Security notes
+Passwords are hashed with scrypt, and changing yours signs every other device
+out. Log in and sign up are rate limited. Every form is protected against
+CSRF, including the log out button, and each query is scoped to the signed-in
+user, so another person's expense returns a 404.
 
-- Passwords are hashed with scrypt; money is stored as whole paise or cents,
-  never floats.
-- Changing your password signs every other device out.
-- Every form is protected against CSRF, and logging out is a POST.
-- A strict Content Security Policy allows no inline scripts or styles and no
-  third-party hosts: fonts and icons are served by the app itself.
-- Log in and sign up are rate limited.
-- Each query is scoped to the signed-in user; another person's expense
-  returns a 404.
-- Redirects after login only go to pages on this site.
-- CSV exports are guarded against spreadsheet formula injection.
+The Content Security Policy allows no inline scripts or styles and no
+third-party hosts, so the app serves its own fonts and icons. Redirects after
+login only go to pages on this site, and CSV exports are guarded against
+spreadsheet formula injection.
 
 ## Credits
 
