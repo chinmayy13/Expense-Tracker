@@ -2,7 +2,8 @@
 //
 // The table is the source of truth: without JavaScript it is simply shown.
 // With it, each <figure data-chart="columns"> gets a chart and the table
-// becomes the "Table" view. Colours come from CSS, so themes just work.
+// becomes the "Table" view. Colours come from CSS, so the chart follows the
+// light and dark themes.
 (function () {
   "use strict";
 

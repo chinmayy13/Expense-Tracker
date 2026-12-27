@@ -1,7 +1,7 @@
 # Expense Tracker
 
-A small, fast web app for tracking what you spend: log an expense in a few
-seconds, set a monthly limit for each category, and see where the month went.
+A small web app for tracking what you spend: log expenses, set a monthly
+limit for each category, and see where each month's money went.
 
 Built with Flask. Runs on SQLite with no configuration, or on PostgreSQL in
 production.
@@ -17,16 +17,16 @@ More screenshots: [expenses](docs/screenshots/expenses.png),
 
 ## Features
 
-- **Dashboard** for any month: total so far, comparison with the same days of
+- Dashboard for any month: total so far, comparison with the same days of
   the previous month, spending per day, breakdown by category, largest and
   recurring expenses.
-- **Expenses** grouped by day, with filters for month and category, search,
+- Expenses grouped by day, with filters for month and category, search,
   paging and CSV export.
-- **Budgets** per category, with a clear warning at 80% and when you go over.
-- **Reports** over the last 3, 6 or 12 months.
-- **Accounts**: each person sees only their own data. Change your password or
+- Budgets per category, with a warning at 80% and when you go over.
+- Reports over the last 3, 6 or 12 months.
+- Accounts: each person sees only their own data. Change your password or
   delete your account and everything in it.
-- **Sample data** you can load to look around, and remove with one click.
+- Sample data you can load to look around, and remove with one click.
 - Light and dark themes, a layout that works on a phone, and keyboard
   shortcuts (`N` adds an expense, `/` jumps to search).
 - Every page works without JavaScript; charts fall back to tables.
@@ -49,8 +49,7 @@ Open <http://127.0.0.1:5000>, create an account, and choose **Load sample
 data** if you want something to look at. If port 5000 is taken (AirPlay uses
 it on macOS), add `--port 5001`.
 
-The database is a SQLite file at `instance/expenses.db`. Nothing needs to be
-configured for local use.
+The database is a SQLite file at `instance/expenses.db`.
 
 Data from the earlier prototype of this project is not carried over: the
 tables changed, and `instance/expenses.db` is no longer kept in the
@@ -127,14 +126,14 @@ That publishes the port to the machine itself, for a reverse proxy running on
 it. To serve the port to the network directly, with no proxy, use
 `-p 8000:8000 -e TRUSTED_PROXIES=0`.
 
-### Anywhere else
+### Other hosts
 
 A host that runs a [`Procfile`](Procfile) or builds a
 [`Dockerfile`](Dockerfile) can run the app as it is. When both are present
 some hosts pick the `Dockerfile`. Set `SECRET_KEY` and `DATABASE_URL` either
 way.
 
-### Before you go live
+### Production checklist
 
 - Set `SECRET_KEY`. Without it a key is generated in `instance/`, which most
   hosts wipe on every deploy, signing everyone out.
@@ -184,7 +183,8 @@ tests/            pytest suite
 
 ### Security notes
 
-- Passwords are hashed; money is stored as whole paise or cents, never floats.
+- Passwords are hashed with scrypt; money is stored as whole paise or cents,
+  never floats.
 - Changing your password signs every other device out.
 - Every form is protected against CSRF, and logging out is a POST.
 - A strict Content Security Policy allows no inline scripts or styles and no
