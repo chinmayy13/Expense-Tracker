@@ -98,13 +98,17 @@ def run_migrations_online():
     connectable = get_engine()
 
     with connectable.connect() as connection:
+        sqlite = connection.dialect.name == "sqlite"
+        if sqlite:
+            # The whole run is one transaction (see BEGIN IMMEDIATE below).
+            conf_args = dict(conf_args, transactional_ddl=True)
+
         context.configure(
             connection=connection,
             target_metadata=get_metadata(),
             **conf_args
         )
 
-        sqlite = connection.dialect.name == "sqlite"
         if sqlite:
             # SQLite changes a column by rebuilding its table: copy the rows,
             # drop the old table, rename the copy. With foreign keys enforced,
@@ -114,6 +118,13 @@ def run_migrations_online():
             connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
             connection.commit()
         try:
+            if sqlite:
+                # Python's sqlite3 opens a transaction only before INSERT,
+                # UPDATE or DELETE, so each schema change would commit on its
+                # own and an interrupted upgrade would stay half applied.
+                # Open one now; IMMEDIATE also makes a second upgrade process
+                # wait its turn.
+                connection.exec_driver_sql("BEGIN IMMEDIATE")
             with context.begin_transaction():
                 if connection.dialect.name == "postgresql":
                     # Several instances may start at once and each run the

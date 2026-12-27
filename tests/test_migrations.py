@@ -13,6 +13,7 @@ from app import create_app
 from app.extensions import db
 
 ROOT = Path(__file__).resolve().parent.parent
+MIGRATIONS = str(ROOT / "migrations")
 
 
 def flask_db(database_url, *args):
@@ -97,11 +98,42 @@ def test_upgrade_leaves_foreign_keys_enforced(old_database):
     path, url = old_database
     app = create_app({"SECRET_KEY": "test-secret", "SQLALCHEMY_DATABASE_URI": url})
     with app.app_context():
-        upgrade()
+        upgrade(directory=MIGRATIONS)
         with db.engine.connect() as connection:
             assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
         db.engine.dispose()
     assert counts(path) == {"users": 2, "expenses": 3, "budgets": 1}
+
+
+def test_failed_upgrade_leaves_the_database_untouched(old_database, monkeypatch):
+    """An upgrade that stops half-way must not leave half of itself behind."""
+    from flask_migrate import upgrade
+
+    class Interrupted(Exception):
+        pass
+
+    def interrupted(*args):
+        raise Interrupted
+
+    path, url = old_database
+    app = create_app({"SECRET_KEY": "test-secret", "SQLALCHEMY_DATABASE_URI": url})
+    with app.app_context():
+        # The migration adds the column, then stops while filling it in.
+        with monkeypatch.context() as patch:
+            patch.setattr("secrets.token_urlsafe", interrupted)
+            with pytest.raises(Interrupted):
+                upgrade(directory=MIGRATIONS)
+        with connect(path) as connection:
+            columns = [row[1] for row in connection.execute("PRAGMA table_info(users)")]
+            version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
+        assert "session_token" not in columns
+        assert version == ("0001",)
+
+        upgrade(directory=MIGRATIONS)  # and so it can simply be run again
+        db.engine.dispose()
+    assert counts(path) == {"users": 2, "expenses": 3, "budgets": 1}
+    with connect(path) as connection:
+        assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == ("0002",)
 
 
 def test_upgrade_can_be_written_as_sql_for_postgresql():

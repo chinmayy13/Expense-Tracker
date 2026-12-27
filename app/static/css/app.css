@@ -1675,20 +1675,43 @@ input[type="number"]::-webkit-inner-spin-button {
 .budget-name {
   font-weight: 600;
 }
+/* The box is drawn by the wrapper, so a symbol of any width ("CHF ") sits
+   in front of the number instead of on top of it. */
 .money-input {
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.money-input:hover {
+  border-color: var(--ink-3);
+}
+.money-input:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.money-input:has([aria-invalid="true"]) {
+  border-color: var(--bad-fill);
 }
 .money-input > span {
-  position: absolute;
-  top: 50%;
-  left: 14px;
-  transform: translateY(-50%);
   color: var(--ink-3);
   font-weight: 600;
-  pointer-events: none;
+  white-space: nowrap;
 }
-.money-input .input {
-  padding-left: 32px;
+.money-input .input,
+.money-input .input:focus {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   font-family: var(--font-mono);
   font-size: 15px;
   appearance: textfield;
