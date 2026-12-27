@@ -89,16 +89,16 @@ A health check is available at `/healthz`.
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/chinmayy13/Expense-Tracker)
 
 [`render.yaml`](render.yaml) describes a web service and a PostgreSQL
-database in Render's Singapore region, with a generated `SECRET_KEY`. Use the
+database in Render's Oregon region, with a generated `SECRET_KEY`. Use the
 button, or:
 
 1. In the Render dashboard choose **New > Blueprint**.
 2. Click **Connect** next to this repository and link the `main` branch.
 3. Review the two resources and click **Deploy Blueprint**.
 
-If you are not in or near India, change `region` (in both places) and
-`APP_TIMEZONE` in `render.yaml` first; the region cannot be changed once the
-resources exist.
+For your own copy, set `region` (in both places) and `APP_TIMEZONE` in
+`render.yaml` first. The region cannot be changed once the resources exist;
+Singapore is the closest one to India.
 
 The file asks for Render's free plans. As of December 2026, a free web
 service sleeps after 15 minutes without traffic and takes about a minute to
