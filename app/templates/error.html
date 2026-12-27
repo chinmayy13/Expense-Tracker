@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, logo %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block body_class %}error-page{% endblock %}
+
+{% block body %}
+<main class="error-box" id="main">
+  <a class="brand" href="{{ url_for('main.dashboard') }}">{{ logo() }}<span>Expense Tracker</span></a>
+  <p class="error-code">{{ code }}</p>
+  <h1>{{ title }}</h1>
+  <p class="error-message">{{ message }}</p>
+  <a class="btn btn-primary" href="{{ url_for('main.dashboard') }}">{{ icon("arrow-left") }}Back to the app</a>
+</main>
+{% endblock %}

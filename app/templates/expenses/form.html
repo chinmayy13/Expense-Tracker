@@ -1,0 +1,86 @@
+{% extends "layouts/app.html" %}
+{% from "macros.html" import icon, csrf, field %}
+
+{% block title %}{{ "Edit expense" if expense else "Add expense" }}{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow"><a href="{{ back }}">{{ icon("arrow-left") }}Back</a></p>
+    <h1>{{ "Edit expense" if expense else "Add expense" }}</h1>
+  </div>
+</header>
+
+<form method="post" class="card form expense-form" novalidate>
+  {{ form.hidden_tag() }}
+  {% if expense %}<input type="hidden" name="next" value="{{ back }}">{% endif %}
+
+  <div class="field field-amount{% if form.amount.errors %} has-error{% endif %}">
+    {{ form.amount.label(class="label") }}
+    <div class="amount-input">
+      <span aria-hidden="true">{{ currency_symbol }}</span>
+      {% if form.amount.errors %}
+        {{ form.amount(autofocus=true, required=true, aria_invalid="true", aria_describedby="amount-error") }}
+      {% else %}
+        {# On a new, untouched form the amount is where typing starts. After a
+           rejected submit, focus goes to the first field with an error. #}
+        {{ form.amount(autofocus=not expense and not form.errors, required=true) }}
+      {% endif %}
+    </div>
+    {% if form.amount.errors %}<p class="error" id="amount-error">{{ icon("circle-alert") }}{{ form.amount.errors | join(" ") }}</p>{% endif %}
+  </div>
+
+  {{ field(form.description, required=true) }}
+
+  <fieldset class="field{% if form.category.errors %} has-error{% endif %}"{% if form.category.errors %} aria-describedby="category-error"{% endif %}>
+    <legend class="label">Category</legend>
+    <div class="chips">
+      {% for category in categories %}
+        <label class="chip-option">
+          <input type="radio" name="category" value="{{ category.key }}" class="sr-only"{% if form.category.data == category.key %} checked{% endif %} required{% if form.category.errors %} aria-invalid="true"{% if loop.first %} autofocus{% endif %}{% endif %}>
+          <span class="chip"><span class="cat cat-{{ category.key }}">{{ icon(category.icon) }}</span>{{ category.label }}</span>
+        </label>
+      {% endfor %}
+    </div>
+    {% if form.category.errors %}<p class="error" id="category-error">{{ icon("circle-alert") }}{{ form.category.errors | join(" ") }}</p>{% endif %}
+  </fieldset>
+
+  <div class="field{% if form.date.errors %} has-error{% endif %}">
+    {{ form.date.label(class="label") }}
+    <div class="date-row">
+      {% if form.date.errors %}
+        {{ form.date(class="input", required=true, autofocus=true, aria_invalid="true", aria_describedby="date-error") }}
+      {% else %}
+        {{ form.date(class="input", required=true) }}
+      {% endif %}
+      <div class="quick-dates" hidden>
+        <button type="button" class="btn btn-secondary btn-sm" data-set-date="0" data-target="date">Today</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-set-date="-1" data-target="date">Yesterday</button>
+      </div>
+    </div>
+    {% if form.date.errors %}<p class="error" id="date-error">{{ icon("circle-alert") }}{{ form.date.errors | join(" ") }}</p>{% endif %}
+  </div>
+
+  <label class="switch">
+    {{ form.recurring(class="switch-input") }}
+    <span class="switch-text"><span>{{ form.recurring.label.text }}</span><small>For rent, subscriptions and other fixed monthly costs.</small></span>
+  </label>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary btn-lg">{{ icon("check") }}{{ "Save changes" if expense else "Save expense" }}</button>
+    {% if expense %}
+      <button type="submit" form="delete-expense" class="btn btn-danger-ghost btn-lg">{{ icon("trash-2") }}Delete</button>
+    {% else %}
+      <button type="submit" name="add_another" value="1" class="btn btn-secondary btn-lg">Save and add another</button>
+    {% endif %}
+  </div>
+</form>
+
+{% if expense %}
+  <form method="post" id="delete-expense" action="{{ url_for('main.delete_expense', expense_id=expense.id) }}"
+        data-confirm="&ldquo;{{ expense.description }}&rdquo; will be removed for good." data-confirm-title="Delete this expense?">
+    {{ csrf() }}
+    <input type="hidden" name="next" value="{{ back }}">
+  </form>
+{% endif %}
+{% endblock %}

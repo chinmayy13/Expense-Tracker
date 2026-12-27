@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{% block title %}{% endblock %} · Expense Tracker</title>
+    <meta name="description" content="Track what you spend, set monthly budgets and see where the money went.">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#f2f0e9" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0e1013" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+    {# v=None keeps this URL identical to the one in app.css, so the preload is used. #}
+    <link rel="preload" href="{{ url_for('static', filename='fonts/bricolage-grotesque-latin.woff2', v=None) }}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+    {% block scripts %}{% endblock %}
+  </head>
+  <body class="{% block body_class %}{% endblock %}">
+    {% block body %}{% endblock %}
+
+    {% from "macros.html" import icon %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      <div class="toasts" aria-live="polite">
+        {% for category, message in messages %}
+          {% set kind = category if category in ("success", "error", "info") else "info" %}
+          <div class="toast toast-{{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}" data-toast>
+            {{ icon({"success": "circle-check", "error": "circle-alert", "info": "info"}[kind]) }}
+            <p>{{ message }}</p>
+            <button type="button" class="toast-close" data-toast-close aria-label="Dismiss" hidden>{{ icon("x") }}</button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endwith %}
+  </body>
+</html>
