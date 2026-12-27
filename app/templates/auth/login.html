@@ -10,7 +10,7 @@
 <form method="post" action="{{ url_for('auth.login') }}" class="form" novalidate>
   {{ form.hidden_tag() }}
   {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-  {{ field(form.username, autocomplete="username", autocapitalize="none", spellcheck="false", autofocus=true, required=true) }}
+  {{ field(form.username, autocomplete="username", autocapitalize="none", spellcheck="false", autofocus=not form.errors, required=true) }}
   {{ password_field(form.password, autocomplete="current-password", required=true) }}
   <label class="check">{{ form.remember(class="check-input") }}<span>{{ form.remember.label.text }}</span></label>
   <button type="submit" class="btn btn-primary btn-block btn-lg">Log in{{ icon("arrow-right") }}</button>

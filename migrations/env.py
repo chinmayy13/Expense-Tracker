@@ -20,12 +20,9 @@ logger = logging.getLogger('alembic.env')
 
 
 def get_engine():
-    try:
-        # this works with Flask-SQLAlchemy<3 and Alchemical
-        return current_app.extensions['migrate'].db.get_engine()
-    except (TypeError, AttributeError):
-        # this works with Flask-SQLAlchemy>=3
-        return current_app.extensions['migrate'].db.engine
+    # Flask-SQLAlchemy 3. The template's fallback, db.get_engine(), is
+    # deprecated there and warns on every run.
+    return current_app.extensions['migrate'].db.engine
 
 
 def get_engine_url():
@@ -107,13 +104,32 @@ def run_migrations_online():
             **conf_args
         )
 
-        with context.begin_transaction():
-            if connection.dialect.name == "postgresql":
-                # Several instances may start at once and each run the
-                # upgrade. The lock makes them take turns; it is released
-                # when this transaction ends.
-                connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": LOCK_KEY})
-            context.run_migrations()
+        sqlite = connection.dialect.name == "sqlite"
+        if sqlite:
+            # SQLite changes a column by rebuilding its table: copy the rows,
+            # drop the old table, rename the copy. With foreign keys enforced,
+            # dropping "users" would cascade and delete every expense and
+            # budget. Enforcement has to be switched off before the
+            # transaction starts; SQLite ignores the pragma inside one.
+            connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            connection.commit()
+        try:
+            with context.begin_transaction():
+                if connection.dialect.name == "postgresql":
+                    # Several instances may start at once and each run the
+                    # upgrade. The lock makes them take turns; it is released
+                    # when this transaction ends.
+                    connection.execute(
+                        text("SELECT pg_advisory_xact_lock(:key)"), {"key": LOCK_KEY}
+                    )
+                context.run_migrations()
+        finally:
+            if sqlite:
+                # The connection goes back to the pool, so leave it as the
+                # application expects to find it.
+                connection.rollback()
+                connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+                connection.commit()
 
 
 if context.is_offline_mode():

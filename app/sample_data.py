@@ -10,7 +10,7 @@ from sqlalchemy import delete, select
 
 from app.extensions import db
 from app.models import Budget, Expense
-from app.utils import Month
+from app.utils import Month, is_rupee
 
 SAMPLE_DAYS = 100
 
@@ -56,7 +56,7 @@ BUDGETS = {
 
 def _scale() -> float:
     """Amounts are written in rupees; shrink them for other currencies."""
-    return 1.0 if current_app.config["CURRENCY_SYMBOL"] == "₹" else 0.05
+    return 1.0 if is_rupee(current_app.config["CURRENCY_SYMBOL"]) else 0.05
 
 
 def _cents(rupees: float, scale: float) -> int:

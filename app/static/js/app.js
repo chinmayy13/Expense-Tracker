@@ -16,7 +16,6 @@
   }
 
   document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
-    button.hidden = false;
     button.addEventListener("click", function () {
       var next = currentTheme() === "dark" ? "light" : "dark";
       root.setAttribute("data-theme", next);
@@ -45,6 +44,12 @@
     if (toast.getAttribute("role") !== "alert") {
       window.setTimeout(function () { dismiss(toast); }, 6000);
     }
+  });
+
+  // Escape clears the toasts, unless a dialog is open and wants the key.
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+    document.querySelectorAll("[data-toast]").forEach(dismiss);
   });
 
   // --- Confirm before destructive submits ------------------------------------

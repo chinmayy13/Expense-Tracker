@@ -3,7 +3,7 @@ import io
 from datetime import date, timedelta
 
 from app.models import Expense
-from tests.conftest import TODAY, login, make_expense, make_user, post, rows
+from tests.conftest import TODAY, autofocused, login, make_expense, make_user, post, rows
 
 VALID = {
     "amount": "249.50",
@@ -193,8 +193,25 @@ def test_search_ignores_case_beyond_ascii(auth_client, app, user):
     for query in ("épicerie", "ÉPICERIE", "обед"):
         html = auth_client.get("/expenses", query_string={"q": query}).get_data(as_text=True)
         assert html.count('class="ledger-row"') == 1, query
-    # A NUL byte, which PostgreSQL refuses in text, is dropped.
-    assert auth_client.get("/expenses?q=%00caf").status_code == 200
+    # Folding, not just lower-casing: a capital sigma matches in mid-word,
+    # and a dotted capital I matches a plain i.
+    make_expense(app, user, description="ΚΩΣΤΑΣ ΤΑΒΕΡΝΑ")
+    make_expense(app, user, description="İstanbul ferry")
+    for query in ("ΚΩΣ", "κωσ", "istanbul"):
+        html = auth_client.get("/expenses", query_string={"q": query}).get_data(as_text=True)
+        assert html.count('class="ledger-row"') == 1, query
+
+
+def test_nul_bytes_are_dropped(auth_client, app):
+    """PostgreSQL refuses a NUL byte in text, so none may reach the database."""
+    post(auth_client, "/expenses/new", VALID | {"description": "Caf\x00e"})
+    assert [e.description for e in rows(app, Expense)] == ["Cafe"]
+
+    response = auth_client.get("/expenses", query_string={"q": "ca\x00fe"})
+    html = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert 'value="cafe"' in html
+    assert html.count('class="ledger-row"') == 1
 
 
 def test_month_filter_always_offers_the_month_shown(auth_client, app, user):
@@ -202,16 +219,30 @@ def test_month_filter_always_offers_the_month_shown(auth_client, app, user):
     html = auth_client.get("/expenses?month=2001-05").get_data(as_text=True)
     assert "Ancient" in html
     assert '<option value="2001-05" selected>' in html
+    # It is offered from any other month too, however far back it is.
+    assert '<option value="2001-05">' in auth_client.get("/expenses").get_data(as_text=True)
 
 
 def test_rejected_expense_form_focuses_the_first_error(auth_client):
     response = post(auth_client, "/expenses/new", VALID | {"date": "2031-01-01"})
     html = response.get_data(as_text=True)
     assert "Not saved." in html
-    assert html.count("autofocus") == 1
+    assert autofocused(html) == ["date"]
     assert 'aria-describedby="date-error"' in html
     # An untouched form starts in the amount field.
-    assert auth_client.get("/expenses/new").get_data(as_text=True).count("autofocus") == 1
+    assert autofocused(auth_client.get("/expenses/new").get_data(as_text=True)) == ["amount"]
+
+    response = post(auth_client, "/expenses/new", VALID | {"amount": "0"})
+    assert autofocused(response.get_data(as_text=True)) == ["amount"]
+
+
+def test_rejected_budgets_form_says_so(auth_client):
+    response = post(auth_client, "/budgets", {"food": "8000", "transport": "1.234"})
+    html = response.get_data(as_text=True)
+    assert response.status_code == 400
+    assert "Budgets not saved." in html
+    assert autofocused(html) == ["transport"]
+    assert autofocused(auth_client.get("/budgets").get_data(as_text=True)) == []
 
 
 def test_export_csv(auth_client, app, user):

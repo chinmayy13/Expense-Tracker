@@ -9,8 +9,10 @@ services:
     ports:
       # Reachable from this machine only, for a reverse proxy running on it
       # that terminates HTTPS (Caddy, nginx, Traefik). Publishing the port to
-      # the network would let anyone skip the proxy. To serve it directly,
-      # with no proxy, set BIND_ADDRESS=0.0.0.0 and TRUSTED_PROXIES=0.
+      # the network would let anyone skip the proxy. A proxy that runs in
+      # Docker itself should join this project's network and forward to
+      # web:8000 instead. To serve the app directly, with no proxy, set
+      # BIND_ADDRESS=0.0.0.0 and TRUSTED_PROXIES=0.
       - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8000}:8000"
     environment:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env - see .env.example}
@@ -20,6 +22,7 @@ services:
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
       # One reverse proxy in front. Use 0 if the port is served directly.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-1}
+      RATELIMIT_STORAGE_URI: ${RATELIMIT_STORAGE_URI:-memory://}
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
       GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
     depends_on:

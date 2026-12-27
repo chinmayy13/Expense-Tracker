@@ -89,7 +89,7 @@
 {%- endmacro %}
 
 {% macro theme_toggle(class="") -%}
-<button type="button" class="btn btn-ghost btn-icon{% if class %} {{ class }}{% endif %}" data-theme-toggle aria-label="Switch between light and dark theme" title="Switch theme" hidden>
+<button type="button" class="btn btn-ghost btn-icon{% if class %} {{ class }}{% endif %}" data-theme-toggle aria-label="Switch between light and dark theme" title="Switch theme">
   {{ icon("moon", "theme-icon-dark") }}{{ icon("sun", "theme-icon-light") }}
 </button>
 {%- endmacro %}

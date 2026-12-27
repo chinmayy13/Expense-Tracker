@@ -51,6 +51,9 @@
       <div>
         <h2 class="card-label" id="hero-title">{{ "Spent so far" if is_current else "Total spent" }}</h2>
         <p class="hero-figure"><span class="hl">{{ total | money(trim=true) }}</span></p>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm chart-toggle" data-chart-toggle="daily-chart" aria-pressed="false" hidden>{{ icon("table-2") }}Table</button>
+    </div>
         {% if change is none %}
           <p class="delta">Nothing in {{ compare_label }} to compare with</p>
         {% elif change > 0 %}
@@ -60,9 +63,6 @@
         {% else %}
           <p class="delta">{{ icon("minus") }}Level with {{ compare_label }} <span class="delta-ref">({{ previous_total | money(trim=true) }})</span></p>
         {% endif %}
-      </div>
-      <button type="button" class="btn btn-secondary btn-sm chart-toggle" data-chart-toggle="daily-chart" aria-pressed="false" hidden>{{ icon("table-2") }}Table</button>
-    </div>
 
     <figure class="chart" id="daily-chart" data-chart="columns"
             data-symbol="{{ currency_symbol }}" data-indian="{{ 'true' if indian_grouping else 'false' }}"

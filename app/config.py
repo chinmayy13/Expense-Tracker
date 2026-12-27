@@ -114,7 +114,8 @@ def default_config() -> dict:
         # is exposed directly.
         "TRUSTED_PROXIES": whole_number("TRUSTED_PROXIES", env("TRUSTED_PROXIES"), 1),
         # App settings
-        "CURRENCY_SYMBOL": (env("CURRENCY_SYMBOL") or "").strip() or "₹",
+        # Kept as written, so "CHF " puts a space before the amount.
+        "CURRENCY_SYMBOL": symbol if (symbol := env("CURRENCY_SYMBOL") or "").strip() else "₹",
         "TIMEZONE": timezone(env("APP_TIMEZONE")),
         "ALLOW_SIGNUP": flag("ALLOW_SIGNUP", env("ALLOW_SIGNUP"), True),
     }

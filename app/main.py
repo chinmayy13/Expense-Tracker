@@ -27,14 +27,15 @@ from app.extensions import db, limiter
 from app.forms import BudgetsForm, ExpenseForm
 from app.models import Budget, Expense, to_cents
 from app.sample_data import clear_sample_data, load_sample_data
-from app.utils import Month, average, format_money, next_path, percent, today
+from app.utils import MAX_YEAR, MIN_YEAR, Month, average, format_money, next_path, percent, today
 
 bp = Blueprint("main", __name__)
 
 PER_PAGE = 50
 # Far beyond any real ledger; keeps the page offset inside database limits.
 MAX_PAGE = 100_000
-MAX_MONTH_OPTIONS = 240
+# Every month an expense can be dated in, so none is left out of the filter.
+MAX_MONTH_OPTIONS = (MAX_YEAR - MIN_YEAR + 1) * 12
 REPORT_RANGES = (3, 6, 12)
 # Spreadsheet apps run cells that start with these as formulas.
 CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")

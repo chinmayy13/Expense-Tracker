@@ -67,7 +67,7 @@ Settings are environment variables. Locally you can put them in a `.env` file
 | `SECRET_KEY` | generated in `instance/` | Signs the session cookie. **Set this in production.** |
 | `DATABASE_URL` | SQLite file in `instance/` | Database to use. `postgres://` and `postgresql://` URLs both work. |
 | `APP_TIMEZONE` | `UTC` | Decides what "today" and "this month" mean, e.g. `Asia/Kolkata`. |
-| `CURRENCY_SYMBOL` | `₹` | Shown before every amount. Rupees get Indian digit grouping. |
+| `CURRENCY_SYMBOL` | `₹` | Shown before every amount, as written: `"CHF "` keeps its space. Rupees get Indian digit grouping. |
 | `ALLOW_SIGNUP` | `true` | Set to `false` to stop new accounts being created. Any other value is an error. |
 | `TRUSTED_PROXIES` | `1` | Reverse proxies in front of the app. Use `0` if it is reached directly. |
 | `RATELIMIT_STORAGE_URI` | `memory://` | Where login-attempt counters live. Use Redis to share them between workers. |
@@ -109,7 +109,9 @@ docker compose up --build -d
 The app is then on port 8000 of that machine only (`127.0.0.1`). Put a reverse
 proxy that terminates HTTPS in front of it (Caddy, nginx, Traefik). To serve
 the port to the network directly instead, with no proxy, add
-`BIND_ADDRESS=0.0.0.0` and `TRUSTED_PROXIES=0` to `.env`.
+`BIND_ADDRESS=0.0.0.0` and `TRUSTED_PROXIES=0` to `.env`. A proxy that runs in
+Docker itself should join this Compose project's network and forward to
+`web:8000`; leave `TRUSTED_PROXIES` at `1` for that.
 
 If you set `POSTGRES_PASSWORD`, use only letters, digits, `-` and `_`: it is
 placed in a database URL as it is.
@@ -118,8 +120,12 @@ As a single container with SQLite, keeping the data in a volume:
 
 ```bash
 docker build -t expense-tracker .
-docker run -d -p 8000:8000 -v expense-data:/app/instance expense-tracker
+docker run -d -p 127.0.0.1:8000:8000 -v expense-data:/app/instance expense-tracker
 ```
+
+That publishes the port to the machine itself, for a reverse proxy running on
+it. To serve the port to the network directly, with no proxy, use
+`-p 8000:8000 -e TRUSTED_PROXIES=0`.
 
 ### Anywhere else
 

@@ -59,6 +59,12 @@ def csrf_token(client, path="/login"):
     return match.group(1)
 
 
+def autofocused(html) -> list:
+    """The ids of the controls that ask for focus, in page order."""
+    tags = re.findall(r"<(?:input|select|textarea)\b[^>]*\bautofocus\b[^>]*>", html)
+    return [re.search(r'\bid="([^"]+)"', tag).group(1) for tag in tags]
+
+
 def post(client, path, data=None, token_from=None, **kwargs):
     """POST a form with a valid CSRF token."""
     data = dict(data or {})

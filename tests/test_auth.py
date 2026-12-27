@@ -1,6 +1,6 @@
 from app.extensions import db
 from app.models import Budget, Expense, User
-from tests.conftest import PASSWORD, login, make_expense, make_user, post, rows
+from tests.conftest import PASSWORD, autofocused, login, make_expense, make_user, post, rows
 
 
 def test_pages_require_login(client):
@@ -155,7 +155,27 @@ def test_rejected_account_forms_say_so(auth_client):
     html = wrong.get_data(as_text=True)
     assert "Account not deleted." in html  # a toast, visible wherever the page is scrolled
     assert "That isn&#39;t your password." in html
-    assert html.count("autofocus") == 1  # focus goes to the rejected field
+    assert autofocused(html) == ["password"]  # focus goes to the rejected field
+
+    form = {"current_password": "nope", "new_password": "x" * 12, "confirm_password": "x" * 12}
+    wrong = post(auth_client, "/account/password", form, token_from="/account")
+    html = wrong.get_data(as_text=True)
+    assert wrong.status_code == 400
+    assert "Password not changed." in html
+    assert autofocused(html) == ["current_password"]
+
+
+def test_rejected_signup_focuses_the_field_with_the_error(client):
+    assert autofocused(client.get("/signup").get_data(as_text=True)) == ["username"]
+    assert autofocused(client.get("/login").get_data(as_text=True)) == ["username"]
+
+    form = {"username": "newcomer", "password": PASSWORD, "confirm_password": "something-else"}
+    html = post(client, "/signup", form).get_data(as_text=True)
+    assert autofocused(html) == ["confirm_password"]
+
+    form = {"username": "newcomer", "password": "short", "confirm_password": "short"}
+    html = post(client, "/signup", form).get_data(as_text=True)
+    assert autofocused(html) == ["password"]
 
 
 def test_delete_account_removes_only_that_users_data(auth_client, app, user):

@@ -50,7 +50,15 @@ class _SessionInterface(SecureCookieSessionInterface):
 
 
 def _unicode_lower(value):
-    return value.lower() if isinstance(value, str) else value
+    """lower() for SQLite, used to compare text without regard to case.
+
+    casefold() rather than lower(): lower() turns a final capital sigma into
+    a different letter from one in mid-word, so "ΚΩΣ" would not match
+    "ΚΩΣΤΑΣ". The Turkish dotted capital I is folded to a plain i first.
+    """
+    if not isinstance(value, str):
+        return value
+    return value.replace("\u0130", "i").casefold()
 
 
 @event.listens_for(Engine, "connect")
@@ -118,7 +126,7 @@ def _register_templating(app: Flask) -> None:
         return {
             "categories": CATEGORIES,
             "currency_symbol": app.config["CURRENCY_SYMBOL"],
-            "indian_grouping": app.config["CURRENCY_SYMBOL"] == "₹",
+            "indian_grouping": utils.is_rupee(app.config["CURRENCY_SYMBOL"]),
             "theme": theme if theme in ("light", "dark") else None,
             "allow_signup": app.config["ALLOW_SIGNUP"],
             "today": utils.today(),

@@ -146,3 +146,18 @@ def test_blank_environment_values_fall_back_to_defaults(monkeypatch):
 
     monkeypatch.setenv("ALLOW_SIGNUP", "off")
     assert config.default_config()["ALLOW_SIGNUP"] is False
+
+
+def test_currency_symbol_is_kept_as_written(monkeypatch):
+    for written, expected in (("CHF ", "CHF "), ("$", "$"), ("  ", "₹"), ("₹ ", "₹ ")):
+        monkeypatch.setenv("CURRENCY_SYMBOL", written)
+        assert config.default_config()["CURRENCY_SYMBOL"] == expected
+
+
+def test_money_with_a_spaced_symbol(app):
+    with app.app_context():
+        app.config["CURRENCY_SYMBOL"] = "CHF "
+        assert format_money(123456) == "CHF 1,234.56"
+        # Rupees keep their grouping when written with a space.
+        app.config["CURRENCY_SYMBOL"] = "₹ "
+        assert format_money(12345678) == "₹ 1,23,456.78"

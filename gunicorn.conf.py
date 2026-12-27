@@ -11,10 +11,21 @@ load_dotenv()
 # Hosting platforms pass the port to listen on in PORT.
 bind = f"0.0.0.0:{os.environ.get('PORT') or '8000'}"
 
+
+def count(name: str, default: int) -> int:
+    """Read a whole number from the environment. Blank means the default."""
+    value = (os.environ.get(name) or "").strip()
+    if not value:
+        return default
+    if not value.isdecimal() or int(value) < 1:
+        raise SystemExit(f"{name} must be a whole number of 1 or more, not {value!r}.")
+    return int(value)
+
+
 # A few threaded workers suit a small, database-bound app. Rate limits are
 # counted per worker unless RATELIMIT_STORAGE_URI points at a shared store.
-workers = int(os.environ.get("WEB_CONCURRENCY") or "2")
-threads = int(os.environ.get("GUNICORN_THREADS") or "4")
+workers = count("WEB_CONCURRENCY", 2)
+threads = count("GUNICORN_THREADS", 4)
 
 timeout = 30
 graceful_timeout = 30

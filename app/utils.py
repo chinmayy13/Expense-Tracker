@@ -103,8 +103,13 @@ def relative_day(day: date) -> str:
 # --- Money -----------------------------------------------------------------
 
 
+def is_rupee(symbol: str) -> bool:
+    """Rupees are grouped as 12,34,567 and are what the sample data is written in."""
+    return symbol.strip() == "₹"
+
+
 def _uses_indian_grouping() -> bool:
-    return current_app.config["CURRENCY_SYMBOL"] == "₹"
+    return is_rupee(current_app.config["CURRENCY_SYMBOL"])
 
 
 def _group(number: int, indian: bool) -> str:

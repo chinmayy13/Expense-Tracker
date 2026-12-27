@@ -30,4 +30,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/healthz', timeout=4)"]
 
 # Bring the database schema up to date, then serve.
-CMD ["sh", "-c", "flask --app wsgi db upgrade && exec gunicorn -c gunicorn.conf.py wsgi:app"]
+# gunicorn refuses a blank WEB_CONCURRENCY (docker run -e WEB_CONCURRENCY=),
+# so a blank one is dropped before it starts.
+CMD ["sh", "-c", "[ -n \"$WEB_CONCURRENCY\" ] || unset WEB_CONCURRENCY; flask --app wsgi db upgrade && exec gunicorn -c gunicorn.conf.py wsgi:app"]
