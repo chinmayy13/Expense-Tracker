@@ -22,6 +22,7 @@ services:
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
       # One reverse proxy in front. Use 0 if the port is served directly.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-1}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       RATELIMIT_STORAGE_URI: ${RATELIMIT_STORAGE_URI:-memory://}
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
       GUNICORN_THREADS: ${GUNICORN_THREADS:-4}

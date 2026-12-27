@@ -31,3 +31,7 @@ services:
         value: Asia/Kolkata
       - key: WEB_CONCURRENCY
         value: "2"
+      # Render puts Cloudflare in front of the app. Cloudflare sets this header
+      # to the visitor's address and refuses requests that bring their own.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP

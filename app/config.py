@@ -113,6 +113,9 @@ def default_config() -> dict:
         # headers are trusted. Hosting platforms have one; use 0 if the app
         # is exposed directly.
         "TRUSTED_PROXIES": whole_number("TRUSTED_PROXIES", env("TRUSTED_PROXIES"), 1),
+        # Header holding the visitor's address, for rate limits. Only safe if
+        # the platform sets it itself and visitors cannot send their own.
+        "CLIENT_IP_HEADER": (env("CLIENT_IP_HEADER") or "").strip(),
         # App settings
         # Kept as written, so "CHF " puts a space before the amount.
         "CURRENCY_SYMBOL": symbol if (symbol := env("CURRENCY_SYMBOL") or "").strip() else "₹",

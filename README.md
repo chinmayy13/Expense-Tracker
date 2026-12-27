@@ -67,6 +67,7 @@ Settings are environment variables. Locally, copy
 | `CURRENCY_SYMBOL` | `₹` | Shown before every amount, as written: `"CHF "` keeps its space. Rupees get Indian digit grouping. |
 | `ALLOW_SIGNUP` | `true` | Set to `false` to stop new accounts being created. Any other value is an error. |
 | `TRUSTED_PROXIES` | `1` | Reverse proxies in front of the app. Use `0` if it is reached directly. |
+| `CLIENT_IP_HEADER` | none | Header with the visitor's address, for rate limits: `CF-Connecting-IP` behind Cloudflare. Only set it if visitors cannot send it themselves. |
 | `RATELIMIT_STORAGE_URI` | `memory://` | Where login-attempt counters live. Use Redis (`redis://host:6379/0`) to share them between workers. |
 | `WEB_CONCURRENCY` | `2` | Gunicorn worker processes. |
 | `GUNICORN_THREADS` | `4` | Threads per worker. |
