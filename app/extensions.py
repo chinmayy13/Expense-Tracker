@@ -1,5 +1,6 @@
 """Flask extensions, created unbound so the app factory can initialise them."""
 
+from flask import current_app, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_login import LoginManager
@@ -22,4 +23,18 @@ db = SQLAlchemy(metadata=MetaData(naming_convention=NAMING_CONVENTION))
 migrate = Migrate()
 csrf = CSRFProtect()
 login_manager = LoginManager()
-limiter = Limiter(key_func=get_remote_address)
+
+
+def visitor_address() -> str:
+    """The address that rate limits count by.
+
+    CLIENT_IP_HEADER names a header the hosting platform sets to it. Without
+    one, or if the header is missing, it comes from the connection, after
+    TRUSTED_PROXIES is applied.
+    """
+    header = current_app.config["CLIENT_IP_HEADER"]
+    address = request.headers.get(header, "").strip() if header else ""
+    return address or get_remote_address()
+
+
+limiter = Limiter(key_func=visitor_address)
